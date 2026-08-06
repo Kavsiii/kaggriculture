@@ -51,12 +51,41 @@ def _dist(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
+def _opp_summary(opp_farm):
+    """One cheap 10x10 scan of the opponent's public farm -> ctx["farm_opp"].
+
+    Only the scalars features.py's layout needs (money, melon_tiles,
+    animals, quadrants) — a Phase 2 policy consumes these, main.py's own
+    executor never reads them.
+    """
+    tiles = opp_farm.get("tiles") or []
+    melon_tiles = 0
+    animals = 0
+    for row in tiles:
+        for t in row:
+            if isinstance(t, dict):
+                k = t.get("kind")
+                if k == "PLANT" and t.get("crop") == "MELON":
+                    melon_tiles += 1
+                elif k == "PASTURE" and t.get("animal"):
+                    animals += 1
+    return {
+        "money": opp_farm.get("money", 0),
+        "melon_tiles": melon_tiles,
+        "animals": animals,
+        "quadrants": len(opp_farm.get("unlocked_quadrants", ["NW"])),
+    }
+
+
 def agent(obs):
     farms = obs.get("farms") or []
     me = obs.get("player", 0)
     if me >= len(farms):
         return {"farmer": ["PASS"], "hands": [], "market": []}
     farm = farms[me]
+    opp_idx = 1 - me
+    farm_opp = (_opp_summary(farms[opp_idx]) if 0 <= opp_idx < len(farms)
+                else {"money": 0, "melon_tiles": 0, "animals": 0, "quadrants": 0})
     private = obs.get("private") or {}
     day = obs.get("day", 0)
     hour = obs.get("hour", 0)
@@ -191,6 +220,12 @@ def agent(obs):
         "unfed_count": len(unfed), "carried_wheat": carried_wheat,
         "animal_count": animal_count,
         "carried_animals": {a: sum(inv.get(a, 0) for inv in invs) for a in ANIMALS},
+        # Feature-extraction fields (features.py, Phase 2) — HeuristicPolicy
+        # ignores all of these; only a learned policy reads them.
+        "empties": len(empties), "weeds": len(weeds), "unfed": len(unfed),
+        "quadrants": len(farm.get("unlocked_quadrants", ["NW"])),
+        "hands": len(farm.get("hands", [])),
+        "farm_opp": farm_opp,
     }
     plant_counts = {}
     for crop, take_n in POLICY.crop_plan(ctx):
