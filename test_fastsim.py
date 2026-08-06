@@ -147,3 +147,121 @@ def test_unit_action_matches_engine(action):
         fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, 5, 24, 100)
         assert f_fast == f_ref, f"{action} seed={seed}: farm diverged"
         assert p_fast == p_ref, f"{action} seed={seed}: private diverged"
+
+
+# --- Supplementary coverage -------------------------------------------------
+#
+# _fresh_state (above) places the farmer at random.randrange(5) in both axes,
+# so it can only ever land on the shed-adjacent tile (4,4) among the four —
+# and no seed in 0-5 does. That leaves PICKUP, DROP, and PLACE's shed-drop
+# path exercising nothing but their early no-op returns. It also never seeds
+# a bare (unoccupied) COOP/PASTURE, never sets fertilizer_available=True on
+# an animal tile, and its two WHEAT seeds both have planted_day > day (i.e.
+# negative age), so the WATER yield bonus window is never entered either.
+# These tests target exactly those gaps, still diffing fastsim against the
+# reference engine rather than asserting hand-computed numbers.
+
+
+@pytest.mark.parametrize("action,shed,inv,shed_capacity", [
+    (["PICKUP", "WHEAT", 3], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 100),
+    (["PICKUP", "WHEAT", 50], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 100),
+    (["DROP"], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 100),
+    (["PLACE", "WHEAT", 3], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 100),
+    (["DROP"], {"WHEAT": 96, "FERTILIZER": 2}, {"WHEAT": 4, "FERTILIZER": 2}, 100),
+    (["PLACE", "WHEAT", 4], {"WHEAT": 97, "FERTILIZER": 2}, {"WHEAT": 4}, 100),
+    (["DROP"], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 5),
+    (["PLACE", "WHEAT", 3], {"WHEAT": 20, "FERTILIZER": 5}, {"WHEAT": 4, "FERTILIZER": 2}, 5),
+], ids=["pickup", "pickup_clamped", "drop", "place_shed",
+        "drop_near_cap", "place_near_cap", "drop_over_cap", "place_over_cap"])
+def test_shed_ops_at_shed_tile_matches_engine(action, shed, inv, shed_capacity):
+    """PICKUP/DROP/PLACE-into-shed require standing on a shed-adjacent tile;
+    (4,4) is the only one _fresh_state can ever land on, and it never does.
+    Exercises item transfer and the shed_capacity overflow boundary."""
+    f_ref = ref._new_farm(10, 3000)
+    p_ref = ref._new_private()
+    f_ref["farmer"] = [4, 4]
+    p_ref["shed"].update(shed)
+    p_ref["inventories"][0] = dict(inv)
+    f_fast, p_fast = copy.deepcopy(f_ref), copy.deepcopy(p_ref)
+    ref._apply_unit_action(f_ref, p_ref, 0, action, 10, 5, 24, shed_capacity)
+    fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, 5, 24, shed_capacity)
+    assert f_fast == f_ref, f"{action} shed={shed} cap={shed_capacity}: farm diverged"
+    assert p_fast == p_ref, f"{action} shed={shed} cap={shed_capacity}: private diverged"
+
+
+@pytest.mark.parametrize("structure,animal,count", [
+    ("PASTURE", "COW", 1),
+    ("PASTURE", "COW", 0),
+    ("COOP", "GOOSE", 1),
+    ("PASTURE", "SHEEP", 1),
+], ids=["cow_on_pasture", "cow_on_pasture_no_inventory", "goose_on_coop", "sheep_on_pasture"])
+def test_place_animal_on_bare_structure_matches_engine(structure, animal, count):
+    """PLACE's animal-placement branch (as opposed to its shed-drop branch)
+    only fires on a bare, unoccupied COOP/PASTURE; _fresh_state only ever
+    seeds already-occupied animal tiles, so this branch is otherwise dead."""
+    f_ref = ref._new_farm(10, 3000)
+    p_ref = ref._new_private()
+    f_ref["farmer"] = [2, 2]
+    f_ref["tiles"][2][2] = {"kind": structure}
+    if count:
+        p_ref["inventories"][0] = {animal: count}
+    f_fast, p_fast = copy.deepcopy(f_ref), copy.deepcopy(p_ref)
+    action = ["PLACE", animal]
+    ref._apply_unit_action(f_ref, p_ref, 0, action, 10, 5, 24, 100)
+    fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, 5, 24, 100)
+    assert f_fast == f_ref, f"PLACE {animal} on {structure} count={count}: farm diverged"
+    assert p_fast == p_ref, f"PLACE {animal} on {structure} count={count}: private diverged"
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_collect_fertilizer_matches_engine(available):
+    """COLLECT_FERTILIZER only does something when fertilizer_available=True.
+    _new_animal always starts it False, and _fresh_state never runs a daily
+    refresh to flip it, so the fixture's COLLECT_FERTILIZER case is a no-op
+    in all 6 seeds regardless of farmer position."""
+    f_ref = ref._new_farm(10, 3000)
+    p_ref = ref._new_private()
+    f_ref["farmer"] = [2, 2]
+    tile = ref._new_animal("COW", 0)
+    tile["fertilizer_available"] = available
+    f_ref["tiles"][2][2] = tile
+    f_fast, p_fast = copy.deepcopy(f_ref), copy.deepcopy(p_ref)
+    action = ["COLLECT_FERTILIZER"]
+    ref._apply_unit_action(f_ref, p_ref, 0, action, 10, 5, 24, 100)
+    fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, 5, 24, 100)
+    assert f_fast == f_ref, f"COLLECT_FERTILIZER available={available}: farm diverged"
+    assert p_fast == p_ref, f"COLLECT_FERTILIZER available={available}: private diverged"
+
+
+@pytest.mark.parametrize("planted_day,fert_until,start_yield", [
+    (10 - 2, -1, 1),   # age=2 == window_start for WHEAT(myd=4): in window, unfertilized -> +1
+    (10 - 4, -1, 1),   # age=4 == myd: still in window (inclusive) -> +1
+    (10 - 2, 10, 1),   # in window, fertilized_until_day >= day -> +2
+    (10 - 2, 10, 5),   # in window, fertilized, near max=6 -> bonus clipped by cap
+    (10 - 1, -1, 1),   # age=1 < window_start=2: below window -> no bonus
+    (10 - 5, -1, 1),   # age=5 > myd=4: above window -> no bonus
+], ids=["in_window_start_unfert", "in_window_end_unfert", "in_window_fert",
+        "in_window_fert_capped", "below_window", "above_window"])
+def test_water_bonus_window_matches_engine(planted_day, fert_until, start_yield):
+    """WATER's yield bonus only applies for
+    (myd+1)//2 <= age <= myd, and is +2 (vs +1) when fertilized_until_day >=
+    day, capped at CROPS[crop]['max']. _fresh_state's two WHEAT seeds both
+    have planted_day > day (negative age), so this is otherwise never hit."""
+    day = 10
+    f_ref = ref._new_farm(10, 3000)
+    p_ref = ref._new_private()
+    f_ref["farmer"] = [2, 2]
+    tile = ref._new_plant("WHEAT", planted_day, 24)
+    tile["yield_units"] = start_yield
+    tile["fertilized_until_day"] = fert_until
+    f_ref["tiles"][2][2] = tile
+    f_fast, p_fast = copy.deepcopy(f_ref), copy.deepcopy(p_ref)
+    action = ["WATER"]
+    ref._apply_unit_action(f_ref, p_ref, 0, action, 10, day, 24, 100)
+    fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, day, 24, 100)
+    assert f_fast == f_ref, (
+        f"WATER planted_day={planted_day} fert_until={fert_until} "
+        f"start_yield={start_yield}: farm diverged")
+    assert p_fast == p_ref, (
+        f"WATER planted_day={planted_day} fert_until={fert_until} "
+        f"start_yield={start_yield}: private diverged")
