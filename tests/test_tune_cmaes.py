@@ -22,9 +22,9 @@ def test_decoded_knobs_construct_a_working_policy():
     assert set(built.targets) == {"COW", "SHEEP"}
 
 
-def test_v10_knobs_round_trip_through_decode():
+def test_incumbent_knobs_round_trip_through_decode():
     """The incumbent must be representable, or the search cannot start from it."""
-    knobs = tune_cmaes.V10_KNOBS
+    knobs = tune_cmaes.V11_KNOBS
 
     assert tune_cmaes.decode(tune_cmaes.encode(knobs)) == knobs
 
@@ -33,7 +33,7 @@ def test_written_agent_module_exposes_a_callable_agent(tmp_path):
     import rollout
 
     path = tmp_path / "cand.py"
-    tune_cmaes.write_agent_module(tune_cmaes.V10_KNOBS, path)
+    tune_cmaes.write_agent_module(tune_cmaes.V11_KNOBS, path)
     action = rollout._load(str(path))({
         "player": 0, "step": 0, "day": 0, "hour": 0,
         "farms": [{"money": 3000, "tiles": [[None] * 10 for _ in range(10)],
@@ -54,7 +54,7 @@ def test_search_optimises_a_known_objective():
     will not find anything in a noisy duel either, and the duel is far too
     slow to notice.
     """
-    target = np.array([20.0, 10.0, 8.0, 6.0, 3.0, 4.0, 15.0])
+    target = np.array([20.0, 10.0, 8.0, 6.0, 3.0, 4.0, 15.0, 30.0])
 
     def objective(knobs):
         return -float(np.sum((tune_cmaes.encode(knobs) - target) ** 2))

@@ -10,18 +10,19 @@ NOTES.md nominated it as the next step.
 Fitness is a both-seat duel against the incumbent on development seeds
 only. Seeds 31-50 are the ship-gate holdout and are never touched here.
 
-The incumbent is ``versions/weights_v10.npz``, NOT ``versions/main_v10.py``.
-That module probes for a file literally named ``weights.npz`` beside itself
-(main.py:53) and the archived weights are named ``weights_v10.npz``, so it
-silently falls back to the v8 heuristic. Measured: main_v10.py vs
-main_v8.py is 4-4 with identical means (80657.5 each), while
-weights_v10.npz beats main_v8.py 12-0 (81051.7 vs 73931.3). Benchmarking
-against the .py would quietly compare everything to v8.
+The incumbent is now ``main.py`` itself (v11: strawberry 40 / melon 12).
 
-Covariance is diagonal (sep-CMA-ES). With seven independent knobs there is
-little rotation to learn, and a diagonal update is small enough to verify
-by reading -- test_search_optimises_a_known_objective is the guard that it
-actually optimises.
+When duelling an *archived* version, use ``versions/weights_v10.npz`` and
+never ``versions/main_v10.py``: that module probes for a file literally
+named ``weights.npz`` beside itself (main.py:53) while the archived weights
+are ``weights_v10.npz``, so it silently falls back to the v8 heuristic.
+Measured: main_v10.py vs main_v8.py is 4-4 with identical means (80657.5
+each), where weights_v10.npz beats main_v8.py 12-0 (81051.7 vs 73931.3).
+
+Covariance is diagonal (sep-CMA-ES). With eight largely independent knobs
+there is little rotation to learn, and a diagonal update is small enough to
+verify by reading -- test_search_optimises_a_known_objective is the guard
+that it actually optimises.
 """
 from __future__ import annotations
 
@@ -46,6 +47,10 @@ KNOB_SPACE = (
     ("land_quadrants", 1, 4),
     ("hires_per_turn", 1, 8),
     ("wheat_buffer_mult", 5, 30),
+    # Strawberry is the dominant lever (v11: 25.8% -> 100% on holdout), and
+    # it saturates around 40 tiles, so the upper bound is deliberately just
+    # past the point where extra tiles stop changing the farm.
+    ("strawberry_tiles", 0, 46),
 )
 
 # v10's shipped values (NOTES.md: wheat_tiles 10, sheep_target 9,
@@ -58,7 +63,12 @@ V10_KNOBS = {
     "land_quadrants": 2,
     "hires_per_turn": 4,
     "wheat_buffer_mult": 15,
+    "strawberry_tiles": 0,
 }
+
+# v11: the shipped incumbent and the natural place to start a search.
+V11_KNOBS = dict(V10_KNOBS, melon_tiles=12, wheat_tiles=30, sheep_target=6,
+                 land_quadrants=3, strawberry_tiles=40)
 
 _AGENT_TEMPLATE = '''"""Generated CMA-ES candidate -- do not edit."""
 import json
@@ -96,6 +106,7 @@ def to_policy_kwargs(knobs):
         "land_quadrants": knobs["land_quadrants"],
         "hires_per_turn": knobs["hires_per_turn"],
         "wheat_buffer_mult": knobs["wheat_buffer_mult"] / 10.0,
+        "strawberry_tiles": knobs["strawberry_tiles"],
     }
 
 
@@ -126,7 +137,7 @@ def search(objective, generations=20, popsize=12, seed=0, initial=None, sigma=3.
     """
     dimension = len(KNOB_SPACE)
     rng = np.random.default_rng(seed)
-    mean = encode(initial or V10_KNOBS)
+    mean = encode(initial or V11_KNOBS)
     coordinate_sigma = np.ones(dimension)
     path_sigma = np.zeros(dimension)
 
@@ -152,9 +163,18 @@ def search(objective, generations=20, popsize=12, seed=0, initial=None, sigma=3.
         if scored[order[0]][0] > best_score:
             best_score, best_knobs = scored[order[0]]
 
-        elite = draws[order[:parents]]
-        step = weights @ elite
-        mean = mean + sigma * coordinate_sigma * step
+        # Recombine from where the candidates were actually EVALUATED, not
+        # from the raw draws. decode() clamps to the box, so a draw outside
+        # it is scored at the boundary; feeding the unclamped draw back into
+        # the update lets the mean drift out of the box chasing points that
+        # were never tried, and narrow knobs (land_quadrants 1-4,
+        # hires_per_turn 1-8) then collapse to a bound.
+        evaluated = np.array([encode(knobs) for _, knobs in scored])
+        realised = (evaluated - mean) / (sigma * coordinate_sigma)
+        step = weights @ realised[order[:parents]]
+        mean = np.clip(mean + sigma * coordinate_sigma * step,
+                       [low for _, low, _ in KNOB_SPACE],
+                       [high for _, _, high in KNOB_SPACE])
 
         path_sigma = ((1 - c_sigma) * path_sigma
                       + math.sqrt(c_sigma * (2 - c_sigma) * mu_eff) * step)
@@ -189,7 +209,7 @@ def main(argv=None):
     parser.add_argument("--popsize", type=int, default=12)
     parser.add_argument("--seeds", default="201-260")
     # See the module docstring: main_v10.py is v8 in disguise.
-    parser.add_argument("--baseline", default="versions/weights_v10.npz")
+    parser.add_argument("--baseline", default="main.py")  # v11 incumbent
     parser.add_argument("--out", default="runs/cmaes_v1")
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)
