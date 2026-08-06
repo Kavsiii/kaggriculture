@@ -104,14 +104,22 @@ CARE banks +1/fed-and-cared day, paid on next production — the highest-leverag
 **Current: v10 — learned strategic head (PPO).** Submitted 2026-08-06, id
 `55303794`. Beats v9 **32/40 (80%)** on untouched holdout seeds 31–50.
 
-**Submission is now a BUNDLE, not a bare file:**
+**Submission is a BUNDLE, not a bare file.** v13 is a pure heuristic, so it
+is two files:
+```
+tar -czf submission.tar.gz main.py policy.py
+```
+Verified identical on seed 31 with and without `policy_learned.py`
+(121555/121700, zero ERROR statuses): `_build_policy` only imports it inside
+the `weights.npz` branch, and v13 ships no weights. Shipping it anyway is
+324 dead lines and one more file for Kaggle's loader to trip over.
+
+Only if a *learned* head ever ships again:
 ```
 tar -czf submission.tar.gz main.py policy.py policy_learned.py weights.npz
 ```
-`weights.npz` comes from `versions/weights_v10.npz`. The repo's `main.py`
-deliberately runs the heuristic when no `weights.npz` sits beside it, so the
-byte-identical stream tests still guard v8 behaviour — copy the weights in when
-building a submission.
+with `weights.npz` copied from `versions/weights_vNN.npz` — the repo keeps
+no `weights.npz`, so the byte-identical stream tests still guard v8.
 
 **What the network learned is seven integers**, three of which differ from v9:
 `wheat_tiles` 30→**10**, `sheep_target` 6→**9**, `land_quads` 3→**2**. The other
