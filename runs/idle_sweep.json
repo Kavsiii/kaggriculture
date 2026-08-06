@@ -1,0 +1,78 @@
+{
+  "hands_ramp16": {
+    "kwargs": {
+      "hand_ramp": [
+        [
+          0,
+          4
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          9,
+          16
+        ]
+      ],
+      "melon_tiles": 12,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 113659.9,
+    "mean_b": 113659.9,
+    "win_rate": 0.5
+  },
+  "hands_ramp8": {
+    "kwargs": {
+      "hand_ramp": [
+        [
+          0,
+          4
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          9,
+          8
+        ]
+      ],
+      "melon_tiles": 12,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 104876.65,
+    "mean_b": 115249.3,
+    "win_rate": 0.0
+  },
+  "land4": {
+    "kwargs": {
+      "land_quadrants": 4,
+      "melon_tiles": 12,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 105187.8625,
+    "mean_b": 113894.4625,
+    "win_rate": 0.0
+  },
+  "land4_m20": {
+    "kwargs": {
+      "land_quadrants": 4,
+      "melon_tiles": 20,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 101805.925,
+    "mean_b": 111042.5,
+    "win_rate": 0.0
+  },
+  "land4_str46": {
+    "kwargs": {
+      "land_quadrants": 4,
+      "melon_tiles": 12,
+      "strawberry_tiles": 46
+    },
+    "mean_a": 105123.1875,
+    "mean_b": 116876.9,
+    "win_rate": 0.0
+  }
+}

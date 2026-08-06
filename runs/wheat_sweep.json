@@ -1,0 +1,72 @@
+{
+  "wpu10": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_plant_until": 10
+    },
+    "mean_a": 105692.8,
+    "mean_b": 111102.325,
+    "win_rate": 0.2125
+  },
+  "wpu14": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_plant_until": 14
+    },
+    "mean_a": 106016.175,
+    "mean_b": 111358.75,
+    "win_rate": 0.0875
+  },
+  "wpu18": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_plant_until": 18
+    },
+    "mean_a": 110223.0,
+    "mean_b": 112899.4625,
+    "win_rate": 0.0875
+  },
+  "wpu24": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_plant_until": 24
+    },
+    "mean_a": 113659.9,
+    "mean_b": 113659.9,
+    "win_rate": 0.5
+  },
+  "wt0": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_tiles": 0
+    },
+    "mean_a": 111981.95,
+    "mean_b": 112786.125,
+    "win_rate": 0.35
+  },
+  "wt15": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_tiles": 15
+    },
+    "mean_a": 112836.1625,
+    "mean_b": 113567.6375,
+    "win_rate": 0.325
+  },
+  "wt30": {
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40,
+      "wheat_tiles": 30
+    },
+    "mean_a": 113659.9,
+    "mean_b": 113659.9,
+    "win_rate": 0.5
+  }
+}

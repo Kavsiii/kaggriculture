@@ -323,6 +323,65 @@ that raises.
 defaults stay pinned to v8 so `test_policy.py` keeps proving the refactor
 reproduces v8 byte-for-byte; the v11 knobs live in `main._build_policy()`.
 
+### Where v11 actually stands, and where the rest of the gap is
+
+**Compare like with like.** "100% vs v10" flatters us — v10 is our own
+lineage. The field's $132k is a *mirror match*, so the comparable number is
+our self-play bank, seeds 31–50, 40 player-episodes:
+
+| | median | mean | vs field median |
+|---|---|---|---|
+| Field (official replays) | $132,311 | — | — |
+| **v11 self-play** | **$112,635** | $111,991 | **−14.9%** |
+| v8 self-play | $84,296 | $80,691 | −36.3% |
+
+v11 closed roughly **half** the gap. About $20k remains.
+
+**Tile allocation is already solved — we independently rediscovered the
+field's own answer.** Measuring *standing* tiles (not plantings) from replay
+observations: field peaks at strawberry **40**, melon **11**. v11's sweep
+landed on strawberry 40, melon 12 from scratch.
+
+> ⚠️ `strategy_mine`'s `crop_tile_counts` counts **PLANT actions** (flow),
+> not simultaneous tiles (stock) — crops get replanted, and wheat caps at 4
+> days. The field's "66 wheat" is 66 *plantings*, about 31 standing tiles.
+> Do not map those numbers onto `wheat_tiles`/`melon_tiles` knobs, which are
+> stock targets. The `wheat 66` ablation above tested the wrong quantity.
+
+**The remaining gap is idle labour, not strategy.** Productive-action share
+(non-PASS, non-move), field vs v11:
+
+| | productive | moving | **PASS** |
+|---|---|---|---|
+| Field | 38.9% | 56.0% | **5.1%** |
+| v11 | 33.9% | 48.4% | **17.7%** |
+
+We idle **3.5× more**. Roughly 12.6% of every unit-action we issue is a
+wasted PASS: we have more hands than jobs, while the field keeps its hands
+walking toward the next task. Closing this is the highest-value remaining
+work, and it is an **executor** change (job assignment / pre-positioning in
+`main.py`), not a knob.
+
+**Knob fixes for the idle surplus were tested and all failed** (80 both-seat
+games each, dev seeds 201–240, against v11):
+
+| Config | Win % |
+|---|---|
+| 4th land quadrant | **0.0%** |
+| 4th quadrant + strawberry 46 | 0.0% |
+| 4th quadrant + melon 20 | 0.0% |
+| hand ramp → 8 | 0.0% |
+| hand ramp → 16 | 50.0% (byte-identical to v11 — 12 hands is capped elsewhere) |
+
+The 4th quadrant **still** loses even with strawberry, so that rejection
+survives the capability change that reversed strawberry. Wheat timing is
+also already optimal: `wheat_plant_until` ∈ {10, 14, 18} and
+`wheat_tiles` ∈ {0, 15} all lose to v11's 24/30.
+
+**v11's own mechanics are clean** — it does not share the field's leaks:
+0% wasted market orders (field 16.9%), 0 hour-23 plantings, shed peaks at
+97/100 and never caps.
+
 **The field is strong but sloppy — two exploitable leaks.**
 1. **16.9% of its market orders commit nothing** (14,359 of 85,120). The
    engine fills orders unit-by-unit and abandons one at the first unit that
