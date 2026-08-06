@@ -268,11 +268,60 @@ behaviour; this is independent evidence.
 | Wheat sold | **795 units/episode** | feed only | feed only |
 | Strawberry sold | 221 | 0 | 0 |
 
-**Strawberry is the headline.** We rejected it — "retested on the fixed
-routing, still loses 0–20; melon suits our farm better" — yet the field
-plants 44 tiles, sells 221 units, and banks $132k against our $99k. This is
-the `conclusions-are-conditional-on-capability` pattern exactly, the same
-shape as land reversing between v4 and v5 routing. **Re-test strawberry.**
+**Strawberry is the headline — and it reversed completely.** We rejected it
+("still loses 0–20; melon suits our farm better"), but that verdict was
+measured under v5 routing, exactly like land losing 10/10 before winning
+10/10 one version later. Re-tested, it is the single biggest lever we have.
+
+### v11 = strawberry 40 / melon 12 — ship gate PASSED 2026-08-07
+
+Ablations vs **v10** (`versions/weights_v10.npz`), 120 both-seat games on dev
+seeds 201–260, each delta applied **alone** on top of v8:
+
+| Delta | Win % | Mean bank |
+|---|---|---|
+| v8 baseline | 25.8% | $74,206 |
+| **strawberry 22** | **70.8%** | $88,536 |
+| **strawberry 44** | **65.0%** | $89,800 |
+| melon 21 | 54.2% | $78,439 |
+| wheat 66 | 21.7% | $75,941 |
+| land day 7 | **0.0%** | $70,978 |
+
+Only strawberry passed. Copying the field's *other* constants would have
+lost — `wheat_tiles=66` and buying land on day 7 are both actively bad for
+us. This is why deltas are ablated one at a time and never as a bundle.
+
+Tile-allocation sweep (same seeds) then showed melon must **shrink**, the
+opposite of the old conclusion — and that melon 0 is catastrophic, so it is
+a narrow optimum, not a monotone trend:
+
+| | melon 0 | melon 7 | melon 12 | melon 14 | melon 21 | melon 28 |
+|---|---|---|---|---|---|---|
+| straw 22 | — | — | — | 92.5% | 72.5% | 70.8% |
+| straw 28 | 0.0% | 33.3% | — | 94.2% | 90.8% | 65.0% |
+| straw 40 | 0.0% | 43.3% | — | **100%** | — | — |
+| straw 46 | 0.0% | 41.7% | — | 100%* | — | — |
+
+*straw 46 is identical to straw 40 — tiles saturate around 40.
+
+**Generalisation checked, then the gate.** 100% on tuning seeds is exactly
+the overfitting signature NOTES warns about, so it was validated twice:
+
+| Seeds | Games | s40_m12 | s40_m14 |
+|---|---|---|---|
+| 261–300 (unseen dev) | 80 | **100%** | 95.0% |
+| **31–50 (untouched holdout)** | 40 | **100%**, $103,694 vs $92,384 | 95.0%, $101,347 |
+
+Seat split on holdout 1.3% (s40_m12) and 0.2% (s40_m14) — no seat artifact.
+Bundle verified by extracting the tarball and running it through
+`env.run(['main.py', ...])`, zero ERROR statuses on every step of three
+holdout seeds; the ERROR scan was itself verified to go red on an agent
+that raises.
+
+**v11 ships as a pure heuristic — no `weights.npz`.** The bundle is
+`main.py + policy.py + policy_learned.py`. `HeuristicPolicy`'s constructor
+defaults stay pinned to v8 so `test_policy.py` keeps proving the refactor
+reproduces v8 byte-for-byte; the v11 knobs live in `main._build_policy()`.
 
 **The field is strong but sloppy — two exploitable leaks.**
 1. **16.9% of its market orders commit nothing** (14,359 of 85,120). The

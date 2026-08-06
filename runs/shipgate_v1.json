@@ -1,0 +1,32 @@
+{
+  "s40_m12": {
+    "games": 40,
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 103693.875,
+    "mean_a_as_seat0": 103021.5,
+    "mean_a_as_seat1": 104366.25,
+    "mean_b": 92383.625,
+    "seat_split": 0.012884912507635371,
+    "win_rate": 1.0,
+    "wins_a": 40,
+    "wins_b": 0
+  },
+  "s40_m14": {
+    "games": 40,
+    "kwargs": {
+      "melon_tiles": 14,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 101346.725,
+    "mean_a_as_seat0": 101443.05,
+    "mean_a_as_seat1": 101250.4,
+    "mean_b": 86548.15,
+    "seat_split": 0.001899095108043466,
+    "win_rate": 0.95,
+    "wins_a": 38,
+    "wins_b": 2
+  }
+}

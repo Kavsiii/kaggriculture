@@ -14,18 +14,28 @@ def _load(path, name):
 
 @pytest.mark.parametrize("seed", [11, 12, 13, 14, 15])
 def test_refactored_agent_matches_archived_v8_exactly(seed):
-    """Same seed, same opponent -> byte-identical action streams and rewards."""
+    """Same seed, same opponent -> byte-identical action streams and rewards.
+
+    This guards the *policy refactor*: the executor driven by a default
+    HeuristicPolicy must still reproduce v8 exactly. It deliberately does
+    NOT go through main.agent, because the shipped POLICY has moved on
+    (v11 runs strawberry 40 / melon 12). HeuristicPolicy's own constructor
+    defaults are what stay pinned to v8.
+    """
     cur = _load("main.py", "cur")
     v8 = _load("versions/main_v8.py", "v8")
+    import policy
 
-    def stream(mod):
+    def stream(mod, agent=None):
         env = make("kaggriculture",
                    configuration={"episodeSteps": 720, "seed": seed})
-        env.run([mod.agent, "starter"])
+        env.run([agent or mod.agent, "starter"])
         return ([s[0].get("action") for s in env.steps],
                 env.steps[-1][0].reward)
 
-    got_actions, got_reward = stream(cur)
+    default_policy = policy.HeuristicPolicy()
+    got_actions, got_reward = stream(
+        cur, agent=lambda obs: cur.agent_with_policy(obs, default_policy))
     want_actions, want_reward = stream(v8)
     assert got_reward == want_reward, f"seed={seed}: reward changed"
     assert got_actions == want_actions, f"seed={seed}: action stream changed"

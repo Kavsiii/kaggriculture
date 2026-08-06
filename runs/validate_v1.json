@@ -1,0 +1,62 @@
+{
+  "s34_m14": {
+    "games": 80,
+    "kwargs": {
+      "melon_tiles": 14,
+      "strawberry_tiles": 34
+    },
+    "mean_a": 102133.275,
+    "mean_a_as_seat0": 102873.875,
+    "mean_a_as_seat1": 101392.675,
+    "mean_b": 88092.225,
+    "win_rate": 0.925
+  },
+  "s40_m12": {
+    "games": 80,
+    "kwargs": {
+      "melon_tiles": 12,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 104629.1125,
+    "mean_a_as_seat0": 104288.65,
+    "mean_a_as_seat1": 104969.575,
+    "mean_b": 93073.75,
+    "win_rate": 1.0
+  },
+  "s40_m14": {
+    "games": 80,
+    "kwargs": {
+      "melon_tiles": 14,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 105593.9875,
+    "mean_a_as_seat0": 105684.725,
+    "mean_a_as_seat1": 105503.25,
+    "mean_b": 92046.375,
+    "win_rate": 0.95
+  },
+  "s40_m18": {
+    "games": 80,
+    "kwargs": {
+      "melon_tiles": 18,
+      "strawberry_tiles": 40
+    },
+    "mean_a": 100360.2875,
+    "mean_a_as_seat0": 100290.85,
+    "mean_a_as_seat1": 100429.725,
+    "mean_b": 85779.4,
+    "win_rate": 0.975
+  },
+  "s44_m16": {
+    "games": 80,
+    "kwargs": {
+      "melon_tiles": 16,
+      "strawberry_tiles": 44
+    },
+    "mean_a": 103651.525,
+    "mean_a_as_seat0": 103734.65,
+    "mean_a_as_seat1": 103568.4,
+    "mean_b": 87419.8875,
+    "win_rate": 0.9875
+  }
+}

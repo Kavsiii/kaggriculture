@@ -63,7 +63,13 @@ def _build_policy():
                 return policy_learned.LearnedPolicy(w)
             except Exception:
                 break
-    return policy.HeuristicPolicy()
+    # v11: strawberry 40 / melon 12. Measured against v10
+    # (versions/weights_v10.npz) over both seat orders: 100% on dev seeds
+    # 261-300, and 100% (40/40) on the untouched ship-gate holdout 31-50,
+    # mean $103,694 vs $92,384, seat split 1.3%. HeuristicPolicy's own
+    # defaults stay at v8 so test_policy.py can keep proving the policy
+    # refactor reproduces v8 byte-for-byte.
+    return policy.HeuristicPolicy(strawberry_tiles=40, melon_tiles=12)
 
 
 POLICY = _build_policy()
