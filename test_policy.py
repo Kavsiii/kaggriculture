@@ -47,3 +47,23 @@ def test_executor_reads_knobs_from_policy():
     assert not hasattr(m, "LAST_DAY"), "main.LAST_DAY must be gone; use POLICY.last_day"
     assert m.POLICY.targets == {"COW": 8, "SHEEP": 6}
     assert m.POLICY.last_day == 29
+
+
+def test_kaggle_loader_resolves_agent_not_a_helper():
+    """Kaggle's loader takes the LAST callable in the module and calls it with
+    the observation. If a helper (e.g. agent_with_policy) is defined after
+    agent(), the loader picks the helper and passes (obs, config) — config
+    lands in the policy slot and the episode forfeits.
+
+    Every other test imports main and asks for `.agent` by name, so none of
+    them can see this. Use the engine's own resolver.
+    """
+    from kaggle_environments.agent import get_last_callable
+
+    with open("main.py") as f:
+        src = f.read()
+    fn = get_last_callable(src)
+    assert fn.__name__ == "agent", (
+        f"Kaggle would call {fn.__name__}(), not agent(). "
+        "agent() must be the last callable defined in main.py."
+    )

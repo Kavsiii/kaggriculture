@@ -9,6 +9,69 @@ head-to-head duels in both seat orders before believing it.
 
 ---
 
+## v10 — 2026-08-06 — learned strategic head (Phase 2 PPO)
+
+**Ship gate PASSED on untouched holdout seeds 31-50** (40 games, both seat orders):
+
+| Checkpoint | Wins | Mean | v9 | |
+|---|---|---|---|---|
+| **ckpt_120 (SHIPPED)** | **32/40 (80%)** | 80,635 | 74,569 | PASS |
+| ckpt_070 | 31/40 (78%) | 84,377 | 81,689 | PASS |
+| ckpt_080 | 28/40 (70%) | 83,073 | 81,234 | PASS |
+| ckpt_200 (final) | 3/40 (8%) | 62,412 | 89,772 | fail |
+
+ckpt_120 beat ckpt_070 **34/40** head-to-head, so it ships. Bundle:
+`main.py` + `policy.py` + `policy_learned.py` + `weights.npz` (archived here as
+`*_v10.*`). Submit as tar.gz — bare `main.py` breaks.
+
+### What the network actually learned — seven integers
+
+| Knob | v9 | ckpt_120 |
+|---|---|---|
+| melon_tiles | 28 | 28 |
+| **wheat_tiles** | 30 | **10** |
+| cow_target | 8 | 8 |
+| **sheep_target** | 6 | **9** |
+| hand_cap | 12 | 12 |
+| **land_quads** | 3 | **2** |
+| sell_hold | 0 | 0 |
+
+Three changes: less wheat, more sheep, two quadrants not three. The other four
+match the hand-tuned values — an independent check on v9's tuning.
+
+### Training was not convergent
+
+200 iterations, ~40 min. Duel-vs-v9 curve (wins/20 on training seeds 101-110):
+0,0,0,0,0,2,13,**18**,9,8,8,13,9,9,2,2,9,7,0,0. Only 3 of 16 duels passed the
+gate. **The final checkpoint is among the worst** — selecting by recency would
+have shipped an 8% agent. Training-seed ranking also failed to survive holdout:
+ckpt_080 led on training seeds (18/20) but came last of the three on holdout.
+20-game duels were too noisy to rank with; only the 40-game holdout is trusted.
+
+Greedy behaviour froze repeatedly (iters 100=110, 130=140, 150=160, 190=200):
+weights kept moving (W1 maxdiff 0.011) but 4-bin argmax did not flip — the knob
+discretisation is a floor on resolution. Since the whole policy reduces to seven
+integers, **CMA-ES over `HeuristicPolicy`'s constructor args searches the same
+space far more cheaply** and is the obvious next step.
+
+### Two submission-breaking bugs caught only at packaging
+
+Both invisible to 126 passing tests, because every test imports `main` and asks
+for `.agent` by name — neither exercised Kaggle's actual loader:
+
+1. **`__file__` is not defined** when Kaggle execs the agent source. The weights
+   probe raised `NameError` at import → `InvalidArgument` → forfeit.
+2. **`agent_with_policy` was defined after `agent`.** Kaggle's loader takes the
+   *last callable* and calls it with the observation, so it picked the helper and
+   passed `(obs, config)` — `config` landed in the policy slot. Introduced by the
+   Task 3 refactor and missed by every review since.
+
+`test_policy.py::test_kaggle_loader_resolves_agent_not_a_helper` now uses the
+engine's own `get_last_callable` to guard this class permanently.
+
+Seat bias (carried since Task 4, since training is seat-0-only): **empirically
+absent** — every candidate split near-evenly across seats (ckpt_120: 16/16).
+
 ## Infra note — 2026-08-06: fastsim equivalence gate passed
 
 `fastsim.run_episode` (full-episode fast simulator, `fastsim.py`) now

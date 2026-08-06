@@ -35,7 +35,32 @@ CROPS = {
 
 # Strategic decisions (crop-planting targets, market orders) live behind this
 # policy interface; Phase 2 swaps in a learned policy without touching this file.
-POLICY = policy.HeuristicPolicy()
+def _build_policy():
+    """Use learned weights when they ship beside this file, else the heuristic.
+
+    The submission bundle is main.py + policy.py + policy_learned.py +
+    weights.npz. In the repo there is no weights.npz, so the heuristic runs and
+    test_policy.py's byte-identical stream tests still guard v8 behaviour.
+    Any failure here falls back rather than raising: an exception at import
+    forfeits the episode, and the heuristic is a known-good agent.
+    """
+    import os
+    # Kaggle's agent loader execs this source WITHOUT defining __file__, so
+    # referencing it raises NameError at import time and forfeits the episode.
+    # Probe both the module's own directory (when __file__ exists) and cwd.
+    here = os.path.dirname(os.path.abspath(globals().get("__file__", "."))) \
+        if globals().get("__file__") else os.getcwd()
+    for w in (os.path.join(here, "weights.npz"), "weights.npz"):
+        if os.path.exists(w):
+            try:
+                import policy_learned
+                return policy_learned.LearnedPolicy(w)
+            except Exception:
+                break
+    return policy.HeuristicPolicy()
+
+
+POLICY = _build_policy()
 
 
 def _step_toward(pos, target):
@@ -75,14 +100,6 @@ def _opp_summary(opp_farm):
         "animals": animals,
         "quadrants": len(opp_farm.get("unlocked_quadrants", ["NW"])),
     }
-
-
-def agent(obs):
-    """Kaggle entry point. Thin wrapper around agent_with_policy(obs, POLICY)
-    so the module-global POLICY stays the single source of truth for the
-    default (non-learned) agent — test_policy.py's byte-identical stream
-    tests are the guard that this wrapper changes nothing about behaviour."""
-    return agent_with_policy(obs, POLICY)
 
 
 def agent_with_policy(obs, pol):
@@ -336,3 +353,11 @@ def agent_with_policy(obs, pol):
     orders = pol.market_orders(ctx)
 
     return {"farmer": acts[0], "hands": acts[1:], "market": orders[:10]}
+
+
+def agent(obs):
+    """Kaggle entry point. Thin wrapper around agent_with_policy(obs, POLICY)
+    so the module-global POLICY stays the single source of truth for the
+    default (non-learned) agent — test_policy.py's byte-identical stream
+    tests are the guard that this wrapper changes nothing about behaviour."""
+    return agent_with_policy(obs, POLICY)
