@@ -13,7 +13,8 @@ class HeuristicPolicy:
                  melon_plant_until=19, targets=None,
                  hand_ramp=((0, 4), (6, 6), (9, 12)), hires_per_turn=4,
                  land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
-                 last_day=29, sellable=None, seed_costs=None, animal_costs=None):
+                 last_day=29, sellable=None, seed_costs=None, animal_costs=None,
+                 strawberry_tiles=0, strawberry_plant_until=17):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -30,8 +31,22 @@ class HeuristicPolicy:
         # faster than we supply, so premium prices sit ABOVE base all season and
         # the gate never fired. It could only ever block a sale, and unsold
         # stock scores $0 at season end.
-        self.sellable = sellable or ("FERTILIZER", "WOOL", "MILK", "MELON")
-        self.seed_costs = seed_costs or {"WHEAT": 10, "MELON": 80}
+        # Strawberry: off by default so every v8 byte-identical stream test
+        # stays valid and the ablation measures strawberry alone. The field
+        # notebook runs 44 tiles and sells 221 units/episode while banking
+        # ~$132k against our ~$99k, so our 0-20 rejection -- measured under
+        # v5 routing -- is worth re-testing, exactly as land reversed
+        # between v4 and v5. Last plant day 17: strawberry first yields at
+        # age 10 and yields every 2 days up to 4 times, so a tile planted
+        # later than 17 cannot return its $100 seed by day 29.
+        self.strawberry_tiles = strawberry_tiles
+        self.strawberry_plant_until = strawberry_plant_until
+        self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
+                                     + (("STRAWBERRY",) if strawberry_tiles else ()))
+        # Seed costs are engine facts, not knobs -- carry every crop main.py
+        # can plant. Only the tile claim above is knob-gated, so with
+        # strawberry_tiles=0 nothing plants it and the extra entry is inert.
+        self.seed_costs = seed_costs or {"WHEAT": 10, "MELON": 80, "STRAWBERRY": 100}
         self.animal_costs = animal_costs or {"COW": 400, "SHEEP": 500}
 
     def crop_plan(self, ctx):
@@ -121,10 +136,14 @@ class HeuristicPolicy:
         for crop, target, until in (
             ("WHEAT", 2 + n_animals, self.wheat_plant_until),
             ("MELON", self.melon_tiles, self.melon_plant_until),
+            ("STRAWBERRY", self.strawberry_tiles, self.strawberry_plant_until),
             ("WHEAT", self.wheat_tiles, self.wheat_plant_until),
         ):
-            want = (max(0, target - n_have[crop] - counts.get(crop, 0))
-                    if day <= until and hour < 23 else 0)
+            # n_have.get, not n_have[]: a KeyError here forfeits the episode,
+            # and ctx is built from main.py's CROPS table, which a policy
+            # knob must not assume it can outrun.
+            want = (max(0, target - n_have.get(crop, 0) - counts.get(crop, 0))
+                    if target and day <= until and hour < 23 else 0)
             take = min(want, avail)
             avail -= take
             plan.append((crop, take))
@@ -197,7 +216,12 @@ class HeuristicPolicy:
         # seeds
         for crop, njobs in plant_counts.items():
             want = njobs - seeds.get(crop, 0)
-            cost = self.seed_costs[crop]
+            # .get, not []: plant_counts is keyed by main.py's CROPS table.
+            # A crop present there but missing from seed_costs would raise,
+            # and an exception here forfeits the whole episode.
+            cost = self.seed_costs.get(crop)
+            if cost is None:
+                continue
             if want > 0 and budget >= cost:
                 n = min(want, int(budget // cost))
                 orders.append(["BUY_SEED", crop, n])

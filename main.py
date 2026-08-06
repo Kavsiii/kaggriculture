@@ -29,8 +29,14 @@ CROPS = {
     # is when the tile should be harvested and recycled. They differ for melon:
     # the engine's window is ages 6-12, but base 1 + one unit per watered day
     # reaches max_yield 6 at age 10, so ages 11-12 are dead tile-days.
-    "WHEAT": {"seed": 10, "first": 2, "myd": 4, "cap": 4},
-    "MELON": {"seed": 80, "first": 10, "myd": 12, "cap": 10},
+    # "ongoing" marks a crop that re-yields on an interval instead of once:
+    # strawberry yields every 2 days from age 10, up to 4 times, then decays
+    # to weed (engine CROPS: interval 2, max_yield 4, ongoing True).
+    # Harvesting it like a one-shot crop throws away three of its four
+    # yields, so the harvest rule below branches on this flag.
+    "WHEAT": {"seed": 10, "first": 2, "myd": 4, "cap": 4, "ongoing": False},
+    "MELON": {"seed": 80, "first": 10, "myd": 12, "cap": 10, "ongoing": False},
+    "STRAWBERRY": {"seed": 100, "first": 10, "myd": 10, "cap": 10, "ongoing": True},
 }
 
 # Strategic decisions (crop-planting targets, market orders) live behind this
@@ -199,7 +205,8 @@ def agent_with_policy(obs, pol):
         cap = cd["cap"]
         harvestable = t.get("yield_units", 0) > 0 and age >= cd["first"]
         if harvestable and (
-            (age >= cap and t["watered_today"]) or age > cap or day == pol.last_day
+            cd.get("ongoing")  # re-yielding crop: take every yield as it lands
+            or (age >= cap and t["watered_today"]) or age > cap or day == pol.last_day
         ):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
 
