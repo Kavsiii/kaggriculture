@@ -5,6 +5,7 @@ The engine is the source of truth (organizers confirmed this in discussion
 #732450), so tests compare against it rather than hand-computed values.
 """
 import math
+import random
 
 # base, I0, T, below_func, below_target, above_func, above_target
 _MARKET = {
@@ -607,3 +608,161 @@ def process_market(farms, privates, market, queues, max_orders=10, hire_mult=1,
                 break
 
         _refresh_prices(market)
+
+
+SHOPS = {
+    "BAKERY":         ["EGG", "WHEAT"],
+    "PIZZA_SHOP":     ["MILK", "TOMATO", "WHEAT"],
+    "BRUNCH_SPOT":    ["EGG", "WHEAT", "STRAWBERRY"],
+    "YARN_STORE":     ["WOOL"],
+    "ICE_CREAM_SHOP": ["STRAWBERRY", "MILK", "WHEAT"],
+    "PET_CAFE":       ["CARROT"],
+    "SMOOTHIE_SHOP":  ["STRAWBERRY", "MILK"],
+    "FARMERS_MARKET": ["WHEAT", "CARROT", "TOMATO", "STRAWBERRY"],
+}
+TOWN_CENTER_PRODUCTS = [p for p in PRODUCTS if p != "FERTILIZER"]
+# (day_threshold, multiplier), checked highest threshold first.
+TOWN_CENTER_SCHEDULE = [(20, 4), (10, 2), (0, 1)]
+
+
+def town_consume(market, unlocked_shops, step, day,
+                 shop_interval=4, center_interval=12):
+    """Mirrors the engine's _town_consume: unlocked shops draw down their
+    products every `shop_interval` steps (single-product shops draw 2x), and
+    the town centre draws down every non-fertilizer product every
+    `center_interval` steps, at a multiplier that scales up after day 10 and
+    day 20 per TOWN_CENTER_SCHEDULE."""
+    if step % shop_interval == 0:
+        for shop in unlocked_shops:
+            products = SHOPS[shop]
+            mult = 2 if len(products) == 1 else 1
+            for item in products:
+                market["inventory"][item] -= mult
+    if step % center_interval == 0:
+        mult = next(m for thr, m in TOWN_CENTER_SCHEDULE if day >= thr)
+        for item in TOWN_CENTER_PRODUCTS:
+            market["inventory"][item] -= mult
+    _refresh_prices(market)
+
+
+def _spawn_weeds_with_rng(farm, board_size, weed_chance, rng):
+    """Weed spawn against a caller-supplied rng, so multiple farms can share
+    one RNG stream (see the note above spawn_weeds)."""
+    for y in range(board_size):
+        for x in range(board_size):
+            if farm["tiles"][y][x] is None and rng.random() < weed_chance:
+                farm["tiles"][y][x] = {"kind": "WEED"}
+
+
+# The engine creates one RNG per day and walks players in order, so p0 and p1
+# draw from the same stream. end_of_day() must therefore spawn weeds for both
+# players from a single shared RNG, in player order — not per-player RNGs.
+def spawn_weeds(farm, board_size, weed_chance, seed, day):
+    rng = random.Random((seed * 1_000_003) ^ day)
+    _spawn_weeds_with_rng(farm, board_size, weed_chance, rng)
+
+
+def _daily_refresh_plants(farm, day, turns_per_day=24):
+    """Mirrors the engine's _daily_refresh_plants, tile by tile, via refresh_plant."""
+    board_size = len(farm["tiles"])
+    for y in range(board_size):
+        for x in range(board_size):
+            tile = farm["tiles"][y][x]
+            if not isinstance(tile, dict) or tile.get("kind") != "PLANT":
+                continue
+            out = refresh_plant(
+                tile["crop"], tile["planted_day"], tile["watered_today"],
+                tile["consecutive_unwatered"], tile["fertilized_until_day"],
+                day, tile["yield_units"], turns_per_day)
+            if out["kind"] == "WEED":
+                farm["tiles"][y][x] = {"kind": "WEED"}
+                continue
+            tile["consecutive_unwatered"] = out["consecutive_unwatered"]
+            tile["watered_today"] = out["watered_today"]
+            tile["yield_units"] = out["yield_units"]
+            if out["max_lifespan_step"] is not None:
+                tile["max_lifespan_step"] = out["max_lifespan_step"]
+
+
+def _daily_refresh_animals(farm, day):
+    """Mirrors the engine's _daily_refresh_animals, tile by tile, via refresh_animal."""
+    board_size = len(farm["tiles"])
+    for y in range(board_size):
+        for x in range(board_size):
+            tile = farm["tiles"][y][x]
+            if not (isinstance(tile, dict) and "animal" in tile):
+                continue
+            out = refresh_animal(
+                tile["animal"], tile["placed_day"], tile["fed_today"],
+                tile["cared_today"], tile["consecutive_unfed"],
+                tile["pending_care_bonus"], tile["yield_units"], day)
+            if out["kind"] != "ANIMAL":
+                farm["tiles"][y][x] = {"kind": out["kind"]}  # animal escaped
+                continue
+            tile["yield_units"] = out["yield_units"]
+            tile["consecutive_unfed"] = out["consecutive_unfed"]
+            tile["pending_care_bonus"] = out["pending_care_bonus"]
+            tile["fertilizer_available"] = out["fertilizer_available"]
+            tile["fed_today"] = False
+            tile["cared_today"] = False
+
+
+def _drop_inventories_to_shed(private, capacity):
+    """Drop every per-farmer inventory into the shed up to `capacity`; overflow
+    is discarded. Mirrors the engine's _drop_inventories_to_shed. Seeds are
+    tracked separately in private["seeds"] and don't pass through the shed."""
+    shed = private["shed"]
+    for inv in private["inventories"]:
+        for item, n in list(inv.items()):
+            if n <= 0:
+                del inv[item]
+                continue
+            current = sum(shed.values())
+            room = max(0, capacity - current)
+            take = min(n, room)
+            if take > 0:
+                shed[item] = shed.get(item, 0) + take
+            del inv[item]
+
+
+def _default_spawn(board_size):
+    """First free shed-access tile in the NW quadrant. Mirrors _default_spawn."""
+    for tile in _shed_access_tiles(board_size):
+        if _quadrant_of(tile[0], tile[1], board_size) == "NW":
+            return tile
+    return (0, 0)
+
+
+def end_of_day(farms, privates, town, day, seed, board_size=10,
+               weed_chance=0.005, shed_capacity=100):
+    """Mirrors the engine's _end_of_day. For each player, in order: daily
+    plant/animal refresh, weed spawn, shed drop, then reset the farmer
+    position/hands/hires-today and clear inventories. Afterward, on the
+    schedule's day boundary, draw one newly-unlocked shop.
+
+    All players draw weeds (and the shop draw) from ONE shared RNG stream,
+    walked in player order -- see the note above spawn_weeds. Passing that
+    same rng to _spawn_weeds_with_rng for every player is what keeps this
+    aligned with the engine; do not build a fresh Random per player here.
+    """
+    turns_per_day = 24
+    shop_unlock_interval = 3
+    rng = random.Random((seed * 1_000_003) ^ day)
+
+    for player_id, farm in enumerate(farms):
+        private = privates[player_id]
+        _daily_refresh_plants(farm, day, turns_per_day)
+        _daily_refresh_animals(farm, day)
+        _spawn_weeds_with_rng(farm, board_size, weed_chance, rng)
+        _drop_inventories_to_shed(private, shed_capacity)
+        farm["farmer"] = list(_default_spawn(board_size))
+        farm["hands"] = []
+        farm["hires_today"] = 0
+        private["inventories"] = [{}]
+
+    next_day = day + 1
+    if next_day > 0 and next_day % shop_unlock_interval == 0:
+        remaining = [s for s in SHOPS if s not in town["unlocked_shops"]]
+        if remaining:
+            choice = rng.choice(sorted(remaining))
+            town["unlocked_shops"].append(choice)

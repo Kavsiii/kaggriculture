@@ -431,3 +431,101 @@ def test_hire_cost_follows_fibonacci_progression():
     assert f_fast[0]["money"] == f_ref[0]["money"]
     assert f_fast[0]["hires_today"] == f_ref[0]["hires_today"]
     assert len(f_fast[0]["hands"]) == len(f_ref[0]["hands"])
+
+
+def test_town_consume_matches_engine():
+    """Shops tick every 4 steps, town centre every 12, scaling after days 10/20."""
+    import types
+    for step in (0, 4, 12, 24, 240, 480, 700):
+        for shops in ([], ["BAKERY"], ["YARN_STORE", "PIZZA_SHOP"]):
+            m_ref = ref._new_market()
+            m_fast = ref._new_market()
+            town = {"unlocked_shops": list(shops)}
+            state = [types.SimpleNamespace(
+                observation=types.SimpleNamespace(market=m_ref, town=town))]
+            state[0].observation.farms = []
+            env = types.SimpleNamespace(configuration={
+                "townShopSellInterval": 4, "townCenterSellInterval": 12,
+                "turnsPerDay": 24})
+            ref._town_consume(env, state, step)
+            fastsim.town_consume(m_fast, shops, step, step // 24)
+            assert m_fast["inventory"] == m_ref["inventory"], (
+                f"step={step} shops={shops}")
+
+
+def test_weed_spawn_matches_engine_for_same_seed():
+    """End-of-day weed spawning must reproduce the engine's RNG stream."""
+    for seed in (0, 1, 532644006):
+        for day in (0, 3, 17):
+            f_ref = ref._new_farm(10, 3000)
+            f_fast = ref._new_farm(10, 3000)
+            rng = __import__("random").Random((seed * 1_000_003) ^ day)
+            ref._spawn_weeds(f_ref, 10, 0.005, rng)
+            fastsim.spawn_weeds(f_fast, 10, 0.005, seed, day)
+            assert f_fast["tiles"] == f_ref["tiles"], f"seed={seed} day={day}"
+
+
+def _build_end_of_day_fixture(seed):
+    """Two farms with plants, animals, and a near-full shed (95/100), so the
+    daily refresh, weed spawn, and shed-drop-overflow-discard paths all fire."""
+    rng = random.Random(seed)
+    farms = [ref._new_farm(10, 3000) for _ in range(2)]
+    privates = [ref._new_private() for _ in range(2)]
+    for farm, private in zip(farms, privates):
+        for _ in range(6):
+            x, y = rng.randrange(5), rng.randrange(5)
+            farm["tiles"][y][x] = ref._new_plant(
+                rng.choice(["WHEAT", "MELON", "STRAWBERRY"]), rng.randrange(0, 8), 24)
+        for _ in range(3):
+            x, y = rng.randrange(5), rng.randrange(5)
+            farm["tiles"][y][x] = ref._new_animal(rng.choice(["COW", "SHEEP"]), 0)
+        # Shed sits at 95/100: the next drop must partially land, then discard
+        # the rest, proving the overflow-discard branch actually fires.
+        private["shed"]["WHEAT"] = 95
+        private["inventories"][0] = {"WHEAT": 20, "FERTILIZER": 5}
+    town = {"unlocked_shops": []}
+    return farms, privates, town
+
+
+def test_end_of_day_matches_engine():
+    """Full end-of-day pass: plant/animal refresh, weed spawn from a single
+    shared RNG stream across both players (not per-player RNGs -- see the
+    note above spawn_weeds), shed-drop overflow discard, and the periodic
+    shop-unlock draw (townShopUnlockInterval=3, so next_day in {3, 9} fires
+    it and next_day=10 does not)."""
+    import types
+
+    for seed in (0, 1, 532644006):
+        for day in (2, 8, 9):  # next_day = 3, 9, 10
+            farms_ref, privates_ref, town_ref = _build_end_of_day_fixture(seed)
+            farms_fast = copy.deepcopy(farms_ref)
+            privates_fast = copy.deepcopy(privates_ref)
+            town_fast = copy.deepcopy(town_ref)
+
+            state = [types.SimpleNamespace(observation=types.SimpleNamespace(
+                private=privates_ref[i])) for i in range(2)]
+            state[0].observation.farms = farms_ref
+            state[0].observation.town = town_ref
+            env = types.SimpleNamespace(
+                configuration={"boardSize": 10, "turnsPerDay": 24,
+                               "weedSpawnChance": 0.005, "shedCapacity": 100,
+                               "townShopUnlockInterval": 3},
+                info={"seed": seed})
+            ref._end_of_day(state, env, day)
+
+            fastsim.end_of_day(farms_fast, privates_fast, town_fast, day, seed)
+
+            # Prove the overflow-discard path actually fired in the reference
+            # run: only 5 of 20 WHEAT could land (100-95), FERTILIZER is
+            # dropped entirely, and both are gone from the inventory.
+            assert privates_ref[0]["shed"]["WHEAT"] == 100, (
+                "fixture must hit shed capacity")
+            assert privates_ref[0]["shed"]["FERTILIZER"] == 0, (
+                "fixture must discard the fertilizer overflow")
+            assert privates_ref[0]["inventories"] == [{}], (
+                "fixture must clear the inventory regardless of overflow")
+
+            assert farms_fast == farms_ref, f"seed={seed} day={day}: farms diverged"
+            assert privates_fast == privates_ref, (
+                f"seed={seed} day={day}: privates diverged")
+            assert town_fast == town_ref, f"seed={seed} day={day}: town diverged"
