@@ -9,6 +9,21 @@ head-to-head duels in both seat orders before believing it.
 
 ---
 
+## Infra note — 2026-08-06: fastsim equivalence gate passed
+
+`fastsim.run_episode` (full-episode fast simulator, `fastsim.py`) now
+reproduces the reference engine's final banks exactly on 20/20 held-out seeds
+(`test_equivalence.py`, seeds 11-30, same agent both sides). This is the gate
+that must pass before fastsim is allowed to inform any tuning/training
+decision.
+
+**Speedup measured (seed 1, `main.py` agent both sides, 3 runs):**
+engine ~1.95-2.00s vs fastsim ~0.49-0.51s → **~3.9-4.0x**. Clears the plan's
+~3x decision threshold, so fastsim work continues rather than falling back to
+multiprocessing the reference engine.
+
+---
+
 ## v8 — 2026-08-06 (current) — melon harvest at the real cap
 
 **Beats v7 20–0 on holdout ($99,221 vs $83,993, +18%).** 0 exceptions/10 seeds,

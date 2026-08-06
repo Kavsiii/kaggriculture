@@ -4,6 +4,7 @@ Every behaviour here is verified against kaggle_environments in test_fastsim.py.
 The engine is the source of truth (organizers confirmed this in discussion
 #732450), so tests compare against it rather than hand-computed values.
 """
+import copy
 import math
 import random
 
@@ -766,3 +767,147 @@ def end_of_day(farms, privates, town, day, seed, board_size=10,
         if remaining:
             choice = rng.choice(sorted(remaining))
             town["unlocked_shops"].append(choice)
+
+
+def new_farm(board_size, starting_money):
+    """Mirrors the engine's _new_farm: NW quadrant unlocked (rest LOCKED),
+    farmer spawned on the first NW shed-access tile."""
+    return {
+        "money": float(starting_money),
+        "tiles": [
+            [None if _quadrant_of(x, y, board_size) == "NW" else "LOCKED"
+             for x in range(board_size)]
+            for y in range(board_size)
+        ],
+        "farmer": list(_default_spawn(board_size)),
+        "hands": [],
+        "unlocked_quadrants": ["NW"],
+        "hires_today": 0,
+    }
+
+
+def new_private():
+    """Mirrors the engine's _new_private."""
+    return {
+        "shed": {item: 0 for item in PRODUCTS + list(ANIMALS)},
+        "seeds": {crop: 0 for crop in CROPS},
+        "inventories": [{}],
+    }
+
+
+def new_market():
+    """Mirrors the engine's _new_market: inventory starts at I0, prices at base."""
+    return {
+        "inventory": {item: _MARKET[item][1] for item in PRODUCTS},
+        "prices": {item: _MARKET[item][0] for item in PRODUCTS},
+    }
+
+
+def decay_plants(farm, step):
+    """Mirrors the engine's _decay_plants. Ongoing crops carry
+    max_lifespan_step == -1 and never decay here; once a capped crop's
+    lifespan step is reached, yield_units erodes by 1 every other step
+    until the tile weeds out."""
+    board_size = len(farm["tiles"])
+    for y in range(board_size):
+        for x in range(board_size):
+            tile = farm["tiles"][y][x]
+            if not isinstance(tile, dict) or tile.get("kind") != "PLANT":
+                continue
+            mls = tile["max_lifespan_step"]
+            if mls < 0 or step < mls:
+                continue
+            if (step - mls) % 2 != 0:
+                continue
+            tile["yield_units"] -= 1
+            if tile["yield_units"] <= 0:
+                farm["tiles"][y][x] = {"kind": "WEED"}
+
+
+def build_obs(player, farms, privates, market, town, step, day, hour):
+    """Assembles one player's observation dict per the documented schema.
+
+    Deep-copies every shared structure. The real engine hands each agent a
+    deep copy of its own state; only fields the schema marks "shared" (farms,
+    market, town) alias back to the master object within a single act() round.
+    Deep-copying per call is stricter than that -- it also prevents one
+    player's obs mutation from leaking into the other's within the same
+    step -- and is what the brief calls out as the safe default.
+    """
+    return {
+        "player": player,
+        "step": step,
+        "day": day,
+        "hour": hour,
+        "farms": copy.deepcopy(farms),
+        "market": copy.deepcopy(market),
+        "town": copy.deepcopy(town),
+        "private": copy.deepcopy(privates[player]),
+    }
+
+
+def run_episode(agent0, agent1, seed, episode_steps=720, turns_per_day=24,
+                board_size=10, starting_money=3000):
+    """Runs one full episode, mirroring the engine's interpreter order exactly
+    (kaggriculture.py interpreter, lines 871-942). Returns (reward0, reward1).
+
+    Agents act on steps 0..episode_steps-2 inclusive (range(episode_steps - 1)
+    iterations) -- the engine marks DONE at step >= episodeSteps - 2, so the
+    final recorded step is state only and never receives an action.
+    """
+    farms = [new_farm(board_size, starting_money) for _ in range(2)]
+    privates = [new_private() for _ in range(2)]
+    market = new_market()
+    town = {"unlocked_shops": []}
+    agents = [agent0, agent1]
+
+    for step in range(episode_steps - 1):
+        day, hour = step // turns_per_day, step % turns_per_day
+        actions = [agents[i](build_obs(i, farms, privates, market, town,
+                                       step, day, hour)) for i in range(2)]
+
+        for i in range(2):
+            action = actions[i] if isinstance(actions[i], dict) else {}
+            farmer_action = action.get("farmer", ["PASS"])
+            hands_actions = action.get("hands", [])
+            if not isinstance(hands_actions, list):
+                hands_actions = []
+
+            # Atomic PLANT rule: if total PLANT requests for a crop this turn
+            # exceed available seeds, drop ALL PLANT requests for that crop.
+            unit_actions = [farmer_action, *hands_actions]
+            plant_demand = {}
+            for a in unit_actions:
+                if isinstance(a, list) and len(a) >= 2 and a[0] == "PLANT":
+                    plant_demand[a[1]] = plant_demand.get(a[1], 0) + 1
+            seeds = privates[i].get("seeds", {})
+            blocked = {crop for crop, n in plant_demand.items()
+                      if n > seeds.get(crop, 0)}
+
+            def _allowed(a, blocked=blocked):
+                if isinstance(a, list) and len(a) >= 2 and a[0] == "PLANT" and a[1] in blocked:
+                    return ["PASS"]
+                return a
+
+            apply_unit_action(farms[i], privates[i], 0, _allowed(farmer_action),
+                              board_size, day, turns_per_day)
+            for h_idx, hand_action in enumerate(hands_actions):
+                apply_unit_action(farms[i], privates[i], h_idx + 1,
+                                  _allowed(hand_action), board_size, day, turns_per_day)
+
+        queues = []
+        for i in range(2):
+            action = actions[i] if isinstance(actions[i], dict) else {}
+            m = action.get("market", [])
+            queues.append(list(m) if isinstance(m, list) else [])
+        process_market(farms, privates, market, queues, board_size=board_size)
+
+        town_consume(market, town["unlocked_shops"], step, day)
+
+        for farm in farms:
+            decay_plants(farm, step)
+
+        if (step + 1) % turns_per_day == 0:
+            end_of_day(farms, privates, town, day, seed, board_size=board_size)
+
+    return (farms[0]["money"], farms[1]["money"])
