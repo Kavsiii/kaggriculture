@@ -434,6 +434,41 @@ Note the optimum genuinely moves with the opponent: against v11 the search
 wanted strawberry 46 / melon 12; against the field it wants strawberry 39 /
 melon 16.
 
+### ⚠️ Do not read "100% vs field-proxy" as "we beat the field"
+
+The proxy carries the field's **strategy** but runs on **our executor**, and
+our executor is the worse one: productive-action share 34.9% against the
+field's 38.9%, PASS 18.2% against its 5.1%. So the proxy is a *weaker*
+opponent than the real notebook, and beating it does not settle the
+question.
+
+The mirror-match comparison is the pessimistic — and probably more honest —
+read of absolute strength, because both sides share an executor there:
+
+| Self-play median, seeds 31–50 | |
+|---|---|
+| Field (official replays) | **$132,311** |
+| v13 | $107,226 (**−19.0%**) |
+| v11 | $112,635 (−14.9%) |
+| v8 | $84,296 (−36.3%) |
+
+v13's mirror bank is *below* v11's while beating it head-to-head — the same
+aggression/price-crash effect as v12. Head-to-head is what the leaderboard
+scores, so v13 is still the right ship; but on absolute capability we remain
+roughly 19% behind the field.
+
+**The single highest-value remaining work is the executor, not the knobs.**
+Knob search has been run to convergence twice and the PASS rate did not
+move (17.7% → 18.2%). We have more hands than jobs while the field keeps
+its hands walking toward the next task. Every knob remedy failed: 4th
+quadrant 0.0%, hand ramp to 8 0.0%, hand ramp to 16 byte-identical.
+
+**A better field opponent would settle it.** The replay tapes reproduce
+their episodes to ~0.3% median when correctly aligned, but they are
+open-loop and cannot play a new opponent. A faithful reactive
+reimplementation of the notebook's *routing* — not just its crop constants
+— is what would turn the proxy into real evidence.
+
 ## Previous: v12 — CMA-ES over the knob space (2026-08-07)
 
 ```
