@@ -22,6 +22,8 @@ engine ~1.95-2.00s vs fastsim ~0.49-0.51s → **~3.9-4.0x**. Clears the plan's
 ~3x decision threshold, so fastsim work continues rather than falling back to
 multiprocessing the reference engine.
 
+**`rollout.duel` throughput:** 631.6 games/minute (20 games in 1.9s, 10 workers, seeds 11–20).
+
 ---
 
 ## v8 — 2026-08-06 (current) — melon harvest at the real cap
