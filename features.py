@@ -1,9 +1,10 @@
 """Feature extraction for the learned policy (Phase 2).
 
 Turns the ctx dict main.py's agent() builds (documented on
-policy.HeuristicPolicy.crop_plan / market_orders, plus the six fields this
+policy.HeuristicPolicy.crop_plan / market_orders, plus the seven fields this
 module needs that main.py adds alongside them: empties, weeds, unfed,
-quadrants, hands, farm_opp) into a fixed-size float32 vector for an MLP.
+quadrants, hands, farm_opp, pastures) into a fixed-size float32 vector for an
+MLP.
 
 The layout below is LOCKED: `policy_learned.py` (Phase 2) hardcodes
 FEATURE_DIM=32 and the network's input shape against it. Do not reorder,
@@ -20,7 +21,7 @@ idx  name             ctx source                                   normalizer
  3   n_animals        ctx["n_animals"]                              14
  4   cows             ctx["animal_count"]["COW"]                     8
  5   sheep            ctx["animal_count"]["SHEEP"]                   6
- 6   pastures         sum(ctx["animal_count"].values())             14
+ 6   pastures         ctx["pastures"]                                14
  7   wheat_tiles      ctx["n_have"]["WHEAT"]                        30
  8   melon_tiles      ctx["n_have"]["MELON"]                        28
  9   empties          ctx["empties"]                                75
@@ -47,10 +48,13 @@ idx  name             ctx source                                   normalizer
 30   opp_animals      ctx["farm_opp"]["animals"]                    14
 31   opp_quadrants    ctx["farm_opp"]["quadrants"]                    4
 
-`pastures` is not a distinct ctx field: it is the total live-animal count
-re-derived from animal_count (independent of n_animals, which main.py
-computes the same total a different way — kept as two features on purpose,
-one path per source list).
+`pastures` is main.py's `struct_count["PASTURE"]`: total PASTURE structures
+built, including empty pens with no animal placed yet. It is deliberately
+NOT re-derived from `animal_count` (which only counts placed animals, same
+total as `n_animals`) — main.py builds all pasture upfront then fills pens as
+animals are bought, so "pens built, unfilled" is a real mid-game state, and
+`pastures` collapsing onto `n_animals` would erase that signal from a locked
+feature slot (caught by test_pastures_is_distinct_from_animal_count).
 
 `I0 = 10000` is the engine's per-product starting town inventory (see
 fastsim.py's `_MARKET` table: every product starts at I0). inv_delta is how
@@ -67,6 +71,20 @@ import numpy as np
 
 FEATURE_DIM = 32
 I0 = 10000  # engine's starting town inventory per product (fastsim.py _MARKET)
+
+# Name -> index for the locked layout above. Lets callers (tests, debugging,
+# a future policy) address a slot by name instead of a magic number.
+FIELD_NAMES = [
+    "day", "hour", "money", "n_animals", "cows", "sheep", "pastures",
+    "wheat_tiles", "melon_tiles", "empties", "weeds", "unfed",
+    "shed_wheat", "shed_fert", "shed_melon", "shed_wool", "shed_milk",
+    "carried_wheat", "quadrants", "hands",
+    "price_WHEAT", "price_MELON", "price_MILK", "price_WOOL", "price_FERT",
+    "inv_delta_MELON", "inv_delta_MILK", "inv_delta_WOOL",
+    "opp_money", "opp_melon_tiles", "opp_animals", "opp_quadrants",
+]
+FIELD_INDEX = {name: i for i, name in enumerate(FIELD_NAMES)}
+assert len(FIELD_NAMES) == FEATURE_DIM
 
 
 def _get(d, key, default=0):
@@ -86,8 +104,6 @@ def featurize(ctx):
 
     cows = _get(animal_count, "COW")
     sheep = _get(animal_count, "SHEEP")
-    pastures = sum(v for v in animal_count.values() if isinstance(v, (int, float))) \
-        if isinstance(animal_count, dict) else 0
 
     raw = [
         ctx.get("day", 0) / 30,
@@ -96,7 +112,7 @@ def featurize(ctx):
         ctx.get("n_animals", 0) / 14,
         cows / 8,
         sheep / 6,
-        pastures / 14,
+        ctx.get("pastures", 0) / 14,
         _get(n_have, "WHEAT") / 30,
         _get(n_have, "MELON") / 28,
         ctx.get("empties", 0) / 75,

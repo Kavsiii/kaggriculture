@@ -31,3 +31,16 @@ def test_featurize_tolerates_missing_optional_fields():
     c = _ctx(); del c["farm_opp"]
     v = features.featurize(c)
     assert not np.isnan(v).any()
+
+
+def test_pastures_is_distinct_from_animal_count():
+    """Pens built but unfilled is a real mid-game state (executor builds all
+    pasture upfront, then fills). The two slots must not collapse."""
+    c = _ctx()
+    c["pastures"] = 14
+    c["animal_count"] = {"COW": 4, "SHEEP": 2}
+    c["n_animals"] = 6
+    v = features.featurize(c)
+    i_animals = features.FIELD_INDEX["n_animals"]
+    i_pastures = features.FIELD_INDEX["pastures"]
+    assert v[i_animals] != v[i_pastures]

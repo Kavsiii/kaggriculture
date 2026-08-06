@@ -225,7 +225,7 @@ def agent(obs):
         "empties": len(empties), "weeds": len(weeds), "unfed": len(unfed),
         "quadrants": len(farm.get("unlocked_quadrants", ["NW"])),
         "hands": len(farm.get("hands", [])),
-        "farm_opp": farm_opp,
+        "farm_opp": farm_opp, "pastures": struct_count["PASTURE"],
     }
     plant_counts = {}
     for crop, take_n in POLICY.crop_plan(ctx):

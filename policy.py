@@ -45,18 +45,18 @@ class HeuristicPolicy:
         step, so it is weeded before it can ever be watered. Hour 22 is still
         fine — it can be watered at 23.
 
-        ctx schema (20 fields, all present when crop_plan is called; built in
-        main.py's agent()). NOTE: "plant_counts" is NOT one of these 20 — it
+        ctx schema (21 fields, all present when crop_plan is called; built in
+        main.py's agent()). NOTE: "plant_counts" is NOT one of these 21 — it
         does not exist yet at this point. main.py only adds it to ctx
         *after* crop_plan() returns (ctx["plant_counts"] = plant_counts),
         immediately before calling market_orders(ctx). A Phase 2 policy that
         reads ctx["plant_counts"] inside crop_plan will KeyError.
 
         The first 14 fields below are read by HeuristicPolicy itself. The
-        remaining 6 (empties, weeds, unfed, quadrants, hands, farm_opp) exist
-        only for features.py's Phase 2 feature extraction — HeuristicPolicy
-        ignores them, but main.py builds them unconditionally so ctx has one
-        shape regardless of which policy is plugged in.
+        remaining 7 (empties, weeds, unfed, quadrants, hands, farm_opp,
+        pastures) exist only for features.py's Phase 2 feature extraction —
+        HeuristicPolicy ignores them, but main.py builds them unconditionally
+        so ctx has one shape regardless of which policy is plugged in.
 
             day (int)                    -- current game day, 0..last_day.
             hour (int)                   -- current in-day hour, 0-23.
@@ -105,6 +105,12 @@ class HeuristicPolicy:
                 Keys: money (int), melon_tiles (int, count of MELON PLANT
                 tiles), animals (int, count of occupied PASTUREs),
                 quadrants (int, len of unlocked_quadrants).
+            pastures (int)                -- struct_count["PASTURE"]: total
+                PASTURE structures built, including empty pens not yet
+                holding an animal. Distinct from n_animals (placed animals
+                only) — main.py builds all pasture upfront then fills pens
+                as animals are bought, so "pens built, unfilled" is a real
+                mid-game state these two fields must be able to tell apart.
         """
         day, hour = ctx["day"], ctx["hour"]
         n_animals = ctx["n_animals"]
@@ -132,7 +138,7 @@ class HeuristicPolicy:
     def market_orders(self, ctx):
         """Return the ordered market list. Move main.py's market block here.
 
-        ctx schema: the same 20 fields documented on crop_plan(), PLUS one
+        ctx schema: the same 21 fields documented on crop_plan(), PLUS one
         more that only exists by the time market_orders() runs:
 
             plant_counts (dict[str, int]) -- crop -> number of PLANT jobs
@@ -141,7 +147,7 @@ class HeuristicPolicy:
                 actually available) and writes it onto ctx AFTER crop_plan()
                 returns and BEFORE calling market_orders(ctx) — a two-phase
                 mutation of the same ctx dict, not a fresh object. So by the
-                time this method runs, ctx has 21 fields total.
+                time this method runs, ctx has 22 fields total.
 
         market (dict | None) is present here too and still unread by
         HeuristicPolicy — it is plumbed through for a future policy, not
