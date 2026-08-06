@@ -105,3 +105,45 @@ def test_animal_daily_refresh_matches_engine(animal):
                                     f"{animal} age={age} fed={fed} cared={cared} "
                                     f"unfed={unfed} bonus={bonus}: {f} "
                                     f"{got[f]} != {want[f]}")
+
+
+import copy
+import random
+
+
+def _fresh_state(seed):
+    """A mid-game farm/private pair with plants, animals, weeds and stock."""
+    rng = random.Random(seed)
+    farm = ref._new_farm(10, 3000)
+    private = ref._new_private()
+    for _ in range(12):
+        x, y = rng.randrange(5), rng.randrange(5)
+        farm["tiles"][y][x] = ref._new_plant(
+            rng.choice(["WHEAT", "MELON", "STRAWBERRY"]), rng.randrange(0, 8), 24)
+    for _ in range(4):
+        x, y = rng.randrange(5), rng.randrange(5)
+        farm["tiles"][y][x] = ref._new_animal(rng.choice(["COW", "SHEEP"]), 0)
+    private["shed"].update({"WHEAT": 20, "FERTILIZER": 5, "COW": 1})
+    private["seeds"].update({"WHEAT": 5, "MELON": 3})
+    private["inventories"][0] = {"WHEAT": 4, "FERTILIZER": 2, "COW": 1}
+    farm["farmer"] = [rng.randrange(5), rng.randrange(5)]
+    return farm, private
+
+
+ACTIONS = [["NORTH"], ["SOUTH"], ["EAST"], ["WEST"], ["PASS"], ["WATER"],
+           ["HARVEST"], ["FERTILIZE"], ["DIG"], ["FEED"], ["CARE"],
+           ["COLLECT_FERTILIZER"], ["BUILD_PASTURE"], ["BUILD_COOP"],
+           ["PLANT", "WHEAT"], ["PLANT", "MELON"], ["PICKUP", "WHEAT", 3],
+           ["PLACE", "COW"], ["DROP"]]
+
+
+@pytest.mark.parametrize("action", ACTIONS, ids=lambda a: "_".join(map(str, a)))
+def test_unit_action_matches_engine(action):
+    """Every unit op must leave farm+private identical to the engine's result."""
+    for seed in range(6):
+        f_ref, p_ref = _fresh_state(seed)
+        f_fast, p_fast = copy.deepcopy(f_ref), copy.deepcopy(p_ref)
+        ref._apply_unit_action(f_ref, p_ref, 0, action, 10, 5, 24, 100)
+        fastsim.apply_unit_action(f_fast, p_fast, 0, action, 10, 5, 24, 100)
+        assert f_fast == f_ref, f"{action} seed={seed}: farm diverged"
+        assert p_fast == p_ref, f"{action} seed={seed}: private diverged"
