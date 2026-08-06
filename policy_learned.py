@@ -21,6 +21,15 @@ loaded, no knob is overridden, no RNG is drawn. This is what makes it safe
 to ship even before training finishes — the class degrades to today's tuned
 heuristic, not to some undefined or crashing state.
 
+Two decode paths share one index bookkeeping (head_segments): decode_knobs
+argmaxes each head's segment (deterministic — the ship-time eval path,
+LearnedPolicy's default). sample_knobs instead softmaxes each head and draws
+one bin from it, returning (bin_indices, joint logprob) — the PPO collection
+path, used only when LearnedPolicy.start_recording(rng) has been called
+(collector.py, Task 4). Heads decode independently, so the joint logprob of
+a sampled action is just the sum of each head's log-probability at its
+sampled index.
+
 Knob space (7 heads, LOCKED — Task 5's torch network must match this exactly):
     melon_tiles   -> self.melon_tiles                 (replaces value)
     wheat_tiles   -> self.wheat_tiles                  (replaces value)
@@ -90,17 +99,52 @@ def forward(arrays, x):
     return logits, value
 
 
+def head_segments(logits):
+    """logits: float[N_LOGITS] -> list of per-head logit slices, in KNOBS
+    order. Shared index bookkeeping for decode_knobs (argmax, deterministic
+    eval path) and sample_knobs (softmax sample, PPO collection path) — the
+    two paths must never duplicate this `i += n` walk, or they will silently
+    drift apart on which logits belong to which head."""
+    segs = []
+    i = 0
+    for _name, bins in KNOBS:
+        n = len(bins)
+        segs.append(logits[i:i + n])
+        i += n
+    return segs
+
+
 def decode_knobs(logits):
     """logits: float[N_LOGITS] -> {knob_name: chosen_bin_value}, argmax per
     head segment (deterministic — inference has no need to sample)."""
     knobs = {}
-    i = 0
-    for name, bins in KNOBS:
-        n = len(bins)
-        seg = logits[i:i + n]
+    for (name, bins), seg in zip(KNOBS, head_segments(logits)):
         knobs[name] = bins[int(np.argmax(seg))]
-        i += n
     return knobs
+
+
+def sample_knobs(logits, rng):
+    """logits: float[N_LOGITS] -> (bin_indices, logprob).
+
+    Per-head segment: softmax over that head's logits, sample one bin index
+    from it. Heads are independent (one softmax per knob, no cross-head
+    interaction), so the joint logprob of the sampled action is just the sum
+    of each head's log-probability at its sampled index.
+
+    `rng` needs only a `.choice(n, p=probs)` method — np.random.Generator
+    satisfies this, as does the test's hand-rolled stub.
+    """
+    bin_indices = []
+    logprob = 0.0
+    for seg in head_segments(logits):
+        seg = np.asarray(seg, dtype=np.float64)
+        shifted = seg - seg.max()
+        probs = np.exp(shifted)
+        probs /= probs.sum()
+        idx = int(rng.choice(len(probs), p=probs))
+        bin_indices.append(idx)
+        logprob += float(np.log(probs[idx]))
+    return np.array(bin_indices, dtype=np.int64), logprob
 
 
 def random_weights(rng, scale=0.1):
@@ -155,6 +199,27 @@ class LearnedPolicy(policy.HeuristicPolicy):
         self._knobs_by_player = {}
         self._forced = None
         self._sell_hold = 0
+        self._recording = False
+        self._rng = None
+        self.trajectory = []
+
+    def start_recording(self, rng):
+        """Enable PPO-collection mode: from now on, each fresh per-day knob
+        decision SAMPLES from the softmax heads (policy_learned.sample_knobs)
+        instead of taking the argmax, and appends
+        (features_vec, bin_indices, logprob, value) to self.trajectory.
+        Exactly one entry per (day, player) pair that actually decides on
+        this instance — the same once-per-day cache that _decide_knobs
+        already enforces, so repeated crop_plan/market_orders calls within
+        one day never double-record. `rng` should be a fresh
+        np.random.Generator (e.g. np.random.default_rng(seed)) — collector.py
+        owns seeding it per episode/worker.
+
+        Resets self.trajectory to [] — calling this again starts a fresh
+        recording (does not append to a previous one)."""
+        self._recording = True
+        self._rng = rng
+        self.trajectory = []
 
     def _force_knobs(self, knobs):
         """Test hook: force specific knob values directly, bypassing the
@@ -194,8 +259,15 @@ class LearnedPolicy(policy.HeuristicPolicy):
         day = ctx["day"]
         if self._day_by_player.get(player) != day:
             x = features.featurize(ctx)
-            logits, _value = forward(self.arrays, x)
-            self._knobs_by_player[player] = decode_knobs(logits)
+            logits, value = forward(self.arrays, x)
+            if self._recording:
+                bin_indices, logprob = sample_knobs(logits, self._rng)
+                knobs = {name: bins[idx] for (name, bins), idx in
+                         zip(KNOBS, bin_indices)}
+                self.trajectory.append((x, bin_indices, logprob, float(value)))
+            else:
+                knobs = decode_knobs(logits)
+            self._knobs_by_player[player] = knobs
             self._day_by_player[player] = day
         # Re-apply every call (not just on a fresh decision): the shared
         # attributes HeuristicPolicy reads (self.melon_tiles, self.targets,

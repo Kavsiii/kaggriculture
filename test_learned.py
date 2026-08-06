@@ -215,6 +215,120 @@ def test_no_torch_import():
             assert root != "torch", f"found `from {node.module} import ...`"
 
 
+def test_head_segments_lengths_match_knobs():
+    """head_segments must split logits into exactly len(KNOBS) slices, each
+    the width of that head's bin list, covering all N_LOGITS with no gap or
+    overlap -- the shared bookkeeping both decode_knobs and sample_knobs
+    build on."""
+    logits = np.arange(policy_learned.N_LOGITS, dtype=np.float32)
+    segs = policy_learned.head_segments(logits)
+    assert len(segs) == len(policy_learned.KNOBS)
+    assert [len(s) for s in segs] == [len(bins) for _, bins in policy_learned.KNOBS]
+    assert np.concatenate(segs).tolist() == logits.tolist()
+
+
+def test_sample_knobs_shape_and_range():
+    rng = np.random.default_rng(123)
+    logits = np.random.default_rng(0).normal(size=policy_learned.N_LOGITS).astype(np.float32)
+    bin_indices, logprob = policy_learned.sample_knobs(logits, rng)
+    assert bin_indices.shape == (len(policy_learned.KNOBS),)
+    for idx, (_name, bins) in zip(bin_indices, policy_learned.KNOBS):
+        assert 0 <= idx < len(bins)
+    assert logprob <= 0.0  # sum of log-probabilities, each <= 0
+
+
+def test_sample_knobs_logprob_matches_hand_computed_softmax():
+    """Known 2-head logits (head 0: 2 bins, head 1: 2 bins -- match KNOBS'
+    first two heads' widths is not required, we build a tiny standalone
+    logits vector sized to N_LOGITS but only hand-check the first head's
+    contribution by forcing rng to always pick index 0)."""
+    logits = np.zeros(policy_learned.N_LOGITS, dtype=np.float32)
+    # Give head 0 (melon_tiles, 4 bins) a distinctive, hand-computable segment.
+    head0 = np.array([1.0, 2.0, 0.5, -1.0], dtype=np.float32)
+    logits[:4] = head0
+
+    class _AlwaysZeroRng:
+        """Stub rng: rng.choice(n, p=probs) always returns index 0, so the
+        realized joint logprob is exactly the sum of each head's log-prob at
+        index 0 -- fully hand-computable."""
+        def choice(self, n, p):
+            return 0
+
+    bin_indices, logprob = policy_learned.sample_knobs(logits, _AlwaysZeroRng())
+    assert (bin_indices == 0).all()
+
+    expected = 0.0
+    i = 0
+    for _name, bins in policy_learned.KNOBS:
+        n = len(bins)
+        seg = logits[i:i + n].astype(np.float64)
+        probs = np.exp(seg - seg.max())
+        probs /= probs.sum()
+        expected += np.log(probs[0])
+        i += n
+    assert abs(logprob - expected) < 1e-9
+
+
+def test_sample_knobs_is_stochastic_across_rng_seeds():
+    """Same logits, different rng seeds -> different sampled bins at least
+    some of the time (proves this samples, doesn't secretly argmax)."""
+    logits = np.random.default_rng(1).normal(size=policy_learned.N_LOGITS).astype(np.float32)
+    draws = set()
+    for seed in range(30):
+        rng = np.random.default_rng(seed)
+        bin_indices, _lp = policy_learned.sample_knobs(logits, rng)
+        draws.add(tuple(bin_indices.tolist()))
+    assert len(draws) > 1, "expected varying samples across rng seeds"
+
+
+def test_decode_knobs_still_argmax_after_sample_knobs_added():
+    """decode_knobs must remain byte-identical argmax behaviour -- it now
+    shares head_segments with sample_knobs, this guards against that
+    refactor changing its output."""
+    logits = np.random.default_rng(5).normal(size=policy_learned.N_LOGITS).astype(np.float32)
+    knobs = policy_learned.decode_knobs(logits)
+    i = 0
+    for name, bins in policy_learned.KNOBS:
+        n = len(bins)
+        seg = logits[i:i + n]
+        assert knobs[name] == bins[int(np.argmax(seg))]
+        i += n
+
+
+def test_recording_mode_appends_one_entry_per_day_with_matching_features():
+    """start_recording enables sampling (not argmax) and records
+    (features_vec, bin_indices, logprob, value) once per fresh per-day
+    decision -- repeated same-day calls must not append again, and the
+    recorded features_vec must be the one that produced those bins (not a
+    stale or swapped one)."""
+    arrays = policy_learned.random_weights(np.random.default_rng(3), scale=0.5)
+    path = "/tmp/test_lp_recording.npz"
+    policy_learned.save_weights(path, arrays)
+    lp = policy_learned.LearnedPolicy(path)
+    lp.start_recording(np.random.default_rng(42))
+
+    ctx_day3 = _base_ctx(day=3, player=0, money=1000.0, n_animals=1)
+    ctx_day4 = _base_ctx(day=4, player=0, money=2000.0, n_animals=2)
+
+    lp.crop_plan(dict(ctx_day3))
+    lp.crop_plan(dict(ctx_day3))       # same day, second call -> no new entry
+    lp.crop_plan(dict(ctx_day3))       # third call, still day 3 -> no new entry
+    assert len(lp.trajectory) == 1
+
+    lp.crop_plan(dict(ctx_day4))       # day changed -> one new entry
+    assert len(lp.trajectory) == 2
+
+    import features as features_mod
+    x0, bins0, lp0, v0 = lp.trajectory[0]
+    expected_x0 = features_mod.featurize(ctx_day3)
+    assert np.array_equal(x0, expected_x0), "recorded features must match day 3's ctx"
+
+    logits0, value0 = policy_learned.forward(arrays, expected_x0)
+    assert abs(v0 - float(value0)) < 1e-6
+    assert isinstance(lp0, float)
+    assert bins0.shape == (len(policy_learned.KNOBS),)
+
+
 def _weights_path(name, seed, scale=0.1):
     """Build and save a deterministic random weight file for tests."""
     rng = np.random.default_rng(seed)
