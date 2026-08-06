@@ -471,6 +471,19 @@ move (17.7% → 18.2%). We have more hands than jobs while the field keeps
 its hands walking toward the next task. Every knob remedy failed: 4th
 quadrant 0.0%, hand ramp to 8 0.0%, hand ramp to 16 byte-identical.
 
+**Labour is the binding constraint, not land — settled.** Strawberry price
+runs 120 → **247 by day 17**, i.e. we underproduce it all season, which
+looks like a land shortage. It is not. The 4th quadrant has now been
+rejected in three different capability regimes (v5 routing, v11+strawberry,
+v13 vs field-proxy: 56.2% / 66.2% / 48.8% against v13's 98.8%, and 0–3.8%
+head-to-head against v13). Extra tiles sit far from the shed and we already
+cannot service the ones we own — PASS 18.2%. **Stop re-testing land.**
+
+A price-scaled strawberry acreage was tried and reverted: the rule fires
+(247/120 → +40% target) but `min(want, avail)` clamps it away, and the
+downside never triggers because premium prices only rise. Byte-identical
+results. Any adaptivity has to buy *labour efficiency*, not acreage.
+
 **A better field opponent would settle it.** The replay tapes reproduce
 their episodes to ~0.3% median when correctly aligned, but they are
 open-loop and cannot play a new opponent. A faithful reactive
