@@ -16,9 +16,7 @@ Stateless greedy job assignment each turn. Assumes default config (24x30=720).""
 import policy
 
 # ---------- tunables ----------
-TARGETS = {"COW": 8, "SHEEP": 6}   # no geese: 0 tiles across every top agent sampled
 FEED_CARRY = 8                     # wheat per PICKUP for feeding walks
-LAST_DAY = 29
 
 # ---------- game constants (mirror engine) ----------
 ANIMALS = {
@@ -116,7 +114,7 @@ def agent(obs):
     # ---------- jobs ----------
     jobs = []  # dict: prio, pos, act, need ("wheat"/animal-name/None)
 
-    if day <= LAST_DAY - 1:
+    if day <= POLICY.last_day - 1:
         for x, y in unfed:
             jobs.append({"prio": 0, "pos": (x, y), "act": ["FEED"], "need": "wheat"})
         # fetch wheat for feeders
@@ -136,22 +134,22 @@ def agent(obs):
         if not t["watered_today"]:
             if in_window:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
-            elif t["consecutive_unwatered"] >= 1 and day < LAST_DAY:
+            elif t["consecutive_unwatered"] >= 1 and day < POLICY.last_day:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
         cap = cd["cap"]
         harvestable = t.get("yield_units", 0) > 0 and age >= cd["first"]
         if harvestable and (
-            (age >= cap and t["watered_today"]) or age > cap or day == LAST_DAY
+            (age >= cap and t["watered_today"]) or age > cap or day == POLICY.last_day
         ):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
 
     for x, y, t in animals:
         yu = t.get("yield_units", 0)
-        if yu >= 2 or (day == LAST_DAY and yu >= 1):
+        if yu >= 2 or (day == POLICY.last_day and yu >= 1):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
         if t.get("fertilizer_available"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["COLLECT_FERTILIZER"], "need": None})
-        if not t.get("cared_today") and day <= LAST_DAY - 2 and t.get("fed_today"):
+        if not t.get("cared_today") and day <= POLICY.last_day - 2 and t.get("fed_today"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["CARE"], "need": None})
 
     # Place bought animals onto structures. Cows and sheep share the pasture
@@ -171,7 +169,7 @@ def agent(obs):
             claimed[struct] += len(free_pens)
 
     # build all pasture upfront (herd assembly first; pens fill as animals arrive)
-    want_past = TARGETS["SHEEP"] + TARGETS["COW"] - struct_count["PASTURE"]
+    want_past = POLICY.targets["SHEEP"] + POLICY.targets["COW"] - struct_count["PASTURE"]
     empties_sorted = sorted(empties, key=lambda p: _dist(p, (half, half)))
     bi = 0
     for _ in range(max(0, want_past)):
@@ -214,7 +212,7 @@ def agent(obs):
     # A haul-eligible unit may still take urgent (prio<=1) jobs, as before.
     hauling = {
         ui for ui in free
-        if day == LAST_DAY and hour >= 8
+        if day == POLICY.last_day and hour >= 8
         and sum(n for i, n in invs[ui].items() if i != "WHEAT") >= 1
     }
 

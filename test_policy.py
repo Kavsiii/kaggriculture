@@ -36,3 +36,14 @@ def test_policy_exposes_the_two_decision_hooks():
     p = policy.HeuristicPolicy()
     assert hasattr(p, "crop_for_tile")
     assert hasattr(p, "market_orders")
+
+
+def test_executor_reads_knobs_from_policy():
+    """main.py must not carry its own copies of policy knobs — a tuned policy
+    (Phase 2) must change executor behaviour (pasture count, feed cutoff)
+    without editing main.py."""
+    import main as m
+    assert not hasattr(m, "TARGETS"), "main.TARGETS must be gone; use POLICY.targets"
+    assert not hasattr(m, "LAST_DAY"), "main.LAST_DAY must be gone; use POLICY.last_day"
+    assert m.POLICY.targets == {"COW": 8, "SHEEP": 6}
+    assert m.POLICY.last_day == 29
