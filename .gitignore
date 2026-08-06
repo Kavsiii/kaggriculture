@@ -8,4 +8,7 @@ kaggriculture-data/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# SDD scratch: briefs, reports, review diffs. Git-ignored by design — the skill
+# treats git history as the durable record and this dir as disposable scratch.
 .superpowers/
