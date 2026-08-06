@@ -212,6 +212,97 @@ in-training duel seeds. Training draws ≥1000.
 in player order, and training is seat-0-only — so a seat artifact was plausible.
 Measured absent: every gate candidate split near-evenly (ckpt_120: 16/16).
 
+## Phase 3: what the official replays actually say (measured 2026-08-07)
+
+Source: `episodes/kaggriculture-episodes-2026-08-04.zip` — 756 episodes,
+485 MB compressed, **21.5 GB uncompressed**. Never extract it; stream ZIP
+members. Mined output: `runs/strategy_mine_v1.json` (40 episodes / 80
+player-episodes).
+
+**We are far behind the field.** Final-bank distribution over 120 sampled
+player-episodes: median **$132,311**, p75 $143,976, p90 $154,965, p95
+**$156,987**, max $163,480. v8 self-play sits at ~$99k. This gap is the
+whole reason Phase 3 exists.
+
+**The field is one shared public notebook.** Across 80 player-episodes there
+are **2 distinct opening farmer-op signatures, one holding 98.75%**.
+Per-episode mirror rate (both seats submitting identical actions) runs
+0.85–1.00 across 12 distinct team names. Consequence: *"top 5% by final
+bank" selects the luckiest seeds of a single policy, not the best
+strategies* — and de-duplicating by action fingerprint cannot collapse them,
+because different seeds produce different tapes. Read the strategy off the
+tapes instead of cloning a network onto it.
+
+**Replay format trap — actions are stored one index later than the state
+that produced them.** `steps[i]["observation"]` is the state *after*
+`steps[i]["action"]` ran, so the action a state produced sits at `i+1`.
+Same-index pairing scores **(28351, 28357)** against a recorded
+**(133412, 140297)**; the shift gives **(133156, 140120)**. This is silent:
+it inflates held-out action accuracy while producing a policy that cannot
+act. Legal-candidate coverage of teacher actions went 59.8% → **99.1%**
+(unit) and 64.9% → **100%** (market) once corrected. Guarded by
+`tests/test_replay_alignment_archive.py`, verified to go red when
+re-injected.
+
+**Exact tape reproduction is impossible** — archives are engine **1.32.3**,
+we run **1.32.4**. Drift over 40 aligned tapes: median 0.32%, p75 1.48%,
+p90 2.16%, tail to 16%. `TapeValidation.within()` is a per-tape *filter*
+(1% keeps 68%, 3% keeps 97%), never a pass/fail on alignment.
+
+**`fastsim` is confirmed against the real engine out-of-distribution.** Both
+return exactly (28351, 28357) on a replay tape — an action distribution
+nothing like our own agent's. The 20/20 equivalence gate only ever saw our
+behaviour; this is independent evidence.
+
+### What the field notebook does, beside us
+
+| Knob | Field (median, IQR≈0) | v8 | v10 |
+|---|---|---|---|
+| Melon tiles | 21 | 28 | 28 |
+| **Strawberry tiles** | **44** | **0** | **0** |
+| Wheat tiles | 66 | 30 | 10 |
+| Carrot / tomato | 0 / 0 | 0 / 0 | 0 / 0 |
+| Cows / sheep / geese | 8 / 6 / 0 | 8 / 6 / 0 | 8 / 9 / 0 |
+| Land quadrants | 3 (bought day 7, day 10) | 3 (day 3) | 2 |
+| Hands | 4 → 12 by day 9 | 4 → 12 by day 9 | same |
+| Wheat sold | **795 units/episode** | feed only | feed only |
+| Strawberry sold | 221 | 0 | 0 |
+
+**Strawberry is the headline.** We rejected it — "retested on the fixed
+routing, still loses 0–20; melon suits our farm better" — yet the field
+plants 44 tiles, sells 221 units, and banks $132k against our $99k. This is
+the `conclusions-are-conditional-on-capability` pattern exactly, the same
+shape as land reversing between v4 and v5 routing. **Re-test strawberry.**
+
+**The field is strong but sloppy — two exploitable leaks.**
+1. **16.9% of its market orders commit nothing** (14,359 of 85,120). The
+   engine fills orders unit-by-unit and abandons one at the first unit that
+   cannot commit (`kaggriculture.py:588-600`), with slots parsed fresh so a
+   failed order does not poison later ones (`:540-546`). It over-requests
+   constantly.
+2. **It plants at hour 23** — 481 times across 40 episodes. A seed starts at
+   `consecutive_unwatered=1` and the end-of-day refresh runs on that same
+   step, so those seeds are weeded before they can ever be watered. We fixed
+   this in v6 for +8.6%; the field still pays it.
+
+### `versions/main_v10.py` is v8 in disguise — do not use it as a baseline
+
+It probes for a file literally named `weights.npz` beside itself
+(`main.py:53`), but the archived weights are `versions/weights_v10.npz`, so
+it silently falls back to `HeuristicPolicy`. Measured: `main_v10.py` vs
+`main_v8.py` is **4–4 with identical means ($80,657.5 each)**, while
+`weights_v10.npz` beats `main_v8.py` **12–0** ($81,051.7 vs $73,931.3).
+**Duel v10 via `versions/weights_v10.npz`** — `rollout._load` accepts `.npz`.
+
+**v10 is not a fixed 7-tuple.** NOTES previously described the learned
+policy as "seven integers"; `LearnedPolicy` re-derives them per day, and a
+static `HeuristicPolicy` built from v10's reported constants scores only
+**0.33** against the real v10. Knob search covers a strictly smaller space
+than v10 occupies.
+
+**Seed ledger, extended:** 201–300 are Phase 3 development seeds (tuning and
+selection). 31–50 remain untouchable.
+
 ## Setup status
 
 - kaggle CLI 2.2.4 (`/opt/anaconda3/bin/kaggle`), token at `~/.kaggle/access_token`
