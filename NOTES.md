@@ -419,6 +419,10 @@ strawberry 39, melon 16, wheat 23, cows 7, sheep 9,
 3 quadrants, hires_per_turn 7, wheat_buffer_mult 1.3
 ```
 
+**Submitted 2026-08-06, id `55308306`**, bundle `main.py + policy.py` (11.1 KB).
+Prior best public score: **878.5** (v10). Standing before this submission:
+**rank 994 / 2586**.
+
 `runs/cmaes_v3`. Same searcher as v12, one change that mattered: **fitness
 is scored against `field_proxy.py`, not against our own incumbent.**
 Selected on dev seeds 201–240 and 261–300; holdout confirmatory only.
