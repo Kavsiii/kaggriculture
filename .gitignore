@@ -16,3 +16,6 @@ checkpoints/
 # SDD scratch: briefs, reports, review diffs. Git-ignored by design — the skill
 # treats git history as the durable record and this dir as disposable scratch.
 .superpowers/
+
+# Training run artifacts: reproducible via train.py
+runs/

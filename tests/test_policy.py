@@ -67,3 +67,40 @@ def test_kaggle_loader_resolves_agent_not_a_helper():
         f"Kaggle would call {fn.__name__}(), not agent(). "
         "agent() must be the last callable defined in main.py."
     )
+
+
+BUNDLE_FILES = ["main.py", "policy.py", "policy_learned.py", "features.py"]
+
+
+def test_submission_bundle_is_import_complete_in_isolation():
+    """Every local module the bundle imports must ship inside the bundle.
+
+    main.py falls back to HeuristicPolicy if LearnedPolicy raises, so a missing
+    bundle file does NOT crash — it silently ships the wrong agent. A previous
+    submission shipped without features.py and ran the heuristic; the mistake
+    was invisible because the check had the repo on sys.path.
+
+    Walk the bundle's own import graph and assert every local dependency is in
+    BUNDLE_FILES.
+    """
+    import ast
+    import os
+
+    local = {f[:-3] for f in os.listdir(".") if f.endswith(".py")}
+    shipped = {f[:-3] for f in BUNDLE_FILES}
+    missing = {}
+    for f in BUNDLE_FILES:
+        tree = ast.parse(open(f).read())
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name.split(".")[0] for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                names = [node.module.split(".")[0]]
+            for n in names:
+                if n in local and n not in shipped:
+                    missing.setdefault(f, set()).add(n)
+    assert not missing, (
+        f"bundle imports local modules that are not shipped: {missing}. "
+        f"Add them to the tarball and to BUNDLE_FILES."
+    )
