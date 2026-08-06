@@ -19,3 +19,4 @@ checkpoints/
 
 # Training run artifacts: reproducible via train.py
 runs/
+runs/cmaes_v1/cmaes_*/
