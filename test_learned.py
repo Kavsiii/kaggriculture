@@ -73,23 +73,59 @@ def test_sell_hold_suppresses_premium_sales_but_not_wheat_or_fertilizer():
 
 
 def test_two_agents_with_different_weights_are_independent():
-    """make_agent must yield independent agents -- rollout.duel and the Task 7
-    ship gate both compare two different weight sets in one episode.
+    """make_agent must yield genuinely independent agents.
 
-    Before the fix: make_agent swapped the module-global main.POLICY, so a
-    second make_agent() call clobbered the first for BOTH seats -- `a is b`
-    and seat 0's reward under (a, b) collapsed onto whatever b's degenerate
-    result was, discarding a's real result entirely."""
-    path_a = _weights_path("wA_indep", seed=2)
-    path_b = _weights_path("wB_indep", seed=3)
+    Guards the Critical bug where make_agent returned the literal
+    main.agent for every call, so the second call silently overrode the
+    first and BOTH seats ran the last-loaded weights. rollout.duel (Task 6
+    self-play, Task 7 ship gate) depends on this.
+
+    Note: seat 0's behaviour legitimately depends on the opponent, because
+    features include farm_opp -- so we do NOT assert seat 0 scores the same
+    against different opponents (that would be false: verified the action
+    streams diverge). We assert the mixed duel is its own outcome, distinct
+    from both self-duels, and that the two seats don't score identically
+    (which would mean the same policy secretly ran both).
+
+    Weight seeds (0, 10 @ scale 0.3) are hand-picked to be non-degenerate --
+    an earlier version of this test used seeds that cold-start-bankrupted
+    both sides to (0.0, 0.0), so `mixed == solo_a` passed trivially without
+    proving anything. Expected shape at seed=101, verified once and
+    hardcoded here so a future reader can see this is non-degenerate by
+    construction, not by luck:
+        AA (seed-0 vs seed-0)  = (64644.0, 61735.0)
+        BB (seed-10 vs seed-10) = (9770.0, 12482.0)
+        AB (seed-0 vs seed-10)  = (89174.0, 27097.0)
+    """
+    path_a = _weights_path("wA_indep", seed=0, scale=0.3)
+    path_b = _weights_path("wB_indep", seed=10, scale=0.3)
 
     a = policy_learned.make_agent(path_a)
     b = policy_learned.make_agent(path_b)
     assert a is not b
 
-    solo_a = fastsim.run_episode(a, a, seed=101)
-    mixed = fastsim.run_episode(a, b, seed=101)
-    assert mixed[0] == solo_a[0]   # seat 0 under A must match A-vs-A seat 0
+    aa = fastsim.run_episode(a, a, seed=101)
+    bb = fastsim.run_episode(b, b, seed=101)
+    ab = fastsim.run_episode(a, b, seed=101)
+    assert 0 not in aa and 0 not in bb and 0 not in ab, \
+        "fixture must be non-degenerate (no cold-start bankruptcy) or this proves nothing"
+    assert ab != aa and ab != bb, "mixed duel collapsed onto a self-duel"
+    assert ab[0] != ab[1], "both seats scored identically -- same policy ran twice"
+
+
+def test_make_agent_closures_hold_distinct_policies():
+    """Structural guard, cheap and cannot go vacuous the way an outcome-based
+    test can (no episode to run, no game-outcome noise to get unlucky with):
+    two agents built from two make_agent() calls must own distinct
+    LearnedPolicy objects with distinct weight arrays."""
+    path_a = _weights_path("wA_struct", seed=0, scale=0.3)
+    path_b = _weights_path("wB_struct", seed=10, scale=0.3)
+
+    a = policy_learned.make_agent(path_a)
+    b = policy_learned.make_agent(path_b)
+
+    assert a.policy is not b.policy
+    assert not np.array_equal(a.policy.arrays["W1"], b.policy.arrays["W1"])
 
 
 def test_shared_instance_keeps_knobs_separate_per_player_same_day():
@@ -179,10 +215,10 @@ def test_no_torch_import():
             assert root != "torch", f"found `from {node.module} import ...`"
 
 
-def _weights_path(name, seed):
+def _weights_path(name, seed, scale=0.1):
     """Build and save a deterministic random weight file for tests."""
     rng = np.random.default_rng(seed)
-    arrays = policy_learned.random_weights(rng)
+    arrays = policy_learned.random_weights(rng, scale=scale)
     path = f"/tmp/test_lp_{name}.npz"
     policy_learned.save_weights(path, arrays)
     return path

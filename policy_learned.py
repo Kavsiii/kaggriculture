@@ -243,4 +243,10 @@ def make_agent(weights_path):
     """
     import main
     pol = LearnedPolicy(weights_path)
-    return lambda obs: main.agent_with_policy(obs, pol)
+    fn = lambda obs: main.agent_with_policy(obs, pol)
+    # Expose the backing policy on the returned callable. Not needed by the
+    # executor -- purely so callers/tests can assert two agents hold
+    # distinct weight arrays directly (fn.policy.arrays), without running a
+    # full episode just to observe a difference in outcome.
+    fn.policy = pol
+    return fn
