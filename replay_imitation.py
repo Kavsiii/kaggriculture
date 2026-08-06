@@ -289,6 +289,57 @@ def _normalise_action(action):
     return action
 
 
+SEED_COSTS = {"WHEAT": 10, "CARROT": 20, "TOMATO": 50, "STRAWBERRY": 100, "MELON": 80}
+ANIMAL_COSTS = {"GOOSE": 300, "COW": 400, "SHEEP": 500}
+
+
+def canonical_market_action(action, ledger):
+    """Clamp a teacher's market order to the units that can actually commit.
+
+    The engine fills market orders unit-by-unit and abandons the order the
+    first time a unit fails (kaggriculture.py:588-600), so an over-request
+    has exactly the effect of the clamped request -- ``SELL WHEAT 5`` against
+    a shed holding 2 *is* ``SELL WHEAT 2``.  Slots are independent: each is
+    parsed and run fresh (kaggriculture.py:540-546), so a failed order does
+    not poison the ones after it.
+
+    Teachers over-request constantly, which is why 31 of 32 residual market
+    misses were SELL.  Clamping recovers those rows and, more importantly,
+    trains the model to emit the achievable order rather than the wasteful
+    one.  Returns ``None`` when not a single unit could commit.
+
+    Quantities are clamped against a static price snapshot; the engine
+    re-quotes after every unit, so this is exact for SELL/BUY_SEED/BUY_ANIMAL
+    and approximate for BUY_PRODUCT.
+    """
+    if not isinstance(action, list) or not action:
+        return None
+    op = action[0]
+    if op in ("HIRE", "BUY_LAND", "STOP"):
+        return list(action)
+    if len(action) < 3:
+        return list(action)
+    item = action[1]
+    try:
+        requested = int(action[2])
+    except (TypeError, ValueError):
+        return None
+    if requested <= 0:
+        return None
+    if op == "SELL":
+        affordable = int(ledger.shed.get(item, 0))
+    elif op == "BUY_SEED":
+        affordable = int(ledger.money // SEED_COSTS[item]) if item in SEED_COSTS else 0
+    elif op == "BUY_ANIMAL":
+        affordable = int(ledger.money // ANIMAL_COSTS[item]) if item in ANIMAL_COSTS else 0
+    elif op == "BUY_PRODUCT":
+        affordable = int(ledger.money // max(1, ledger.prices.get(item, 1)))
+    else:
+        return list(action)
+    allowed = min(requested, affordable)
+    return [op, item, allowed] if allowed > 0 else None
+
+
 def _find_candidate(candidates, action):
     target = _normalise_action(action)
     for index, candidate in enumerate(candidates):
@@ -319,11 +370,17 @@ def _decision_rows(replay, player, rng, negatives_per_choice):
         for slot, teacher_action in enumerate(action.get("market") or []):
             if slot >= 10:
                 break
+            # Clamp before matching AND before projecting: applying an order
+            # the engine would only partially fill desynchronises the ledger
+            # from reality for every later slot.
+            committed = canonical_market_action(teacher_action, ledger)
+            if committed is None:
+                continue
             candidates = imitation.market_candidates(obs, ledger, slot)
-            label = _find_candidate(candidates, teacher_action)
+            label = _find_candidate(candidates, committed)
             if label is not None:
                 yield _sampled_row(state, candidates, label, rng, negatives_per_choice)
-            ledger.apply(_normalise_action(teacher_action))
+            ledger.apply(committed)
 
 
 def _sampled_row(state, candidates, label, rng, negatives_per_choice):

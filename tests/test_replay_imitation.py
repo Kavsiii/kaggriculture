@@ -2,6 +2,7 @@ import json
 import zipfile
 
 import fastsim
+import imitation
 import replay_imitation
 
 
@@ -105,6 +106,39 @@ def test_tape_actions_drop_the_unused_index_zero_action():
     assert [a["farmer"] for a in replay_imitation.tape_actions(_aligned_replay(), 0)] == [
         ["WATER"], ["HARVEST"],
     ]
+
+
+def test_canonical_market_action_clamps_an_over_request_to_what_can_commit():
+    # The engine commits market orders unit-by-unit and drops the order the
+    # first time a unit cannot commit (kaggriculture.py:588-600), so
+    # SELL WHEAT 5 against a shed holding 2 has exactly the effect of
+    # SELL WHEAT 2. Canonicalising recovers the row instead of discarding it.
+    ledger = _ledger(shed={"WHEAT": 2}, money=0.0)
+
+    assert replay_imitation.canonical_market_action(["SELL", "WHEAT", 5], ledger) == ["SELL", "WHEAT", 2]
+
+
+def test_canonical_market_action_drops_an_order_that_cannot_commit_at_all():
+    ledger = _ledger(shed={"WHEAT": 0}, money=0.0)
+
+    assert replay_imitation.canonical_market_action(["SELL", "WHEAT", 1], ledger) is None
+
+
+def test_canonical_market_action_clamps_a_buy_to_affordable_units():
+    ledger = _ledger(shed={}, money=70.0, prices={"WHEAT": 25})
+
+    assert replay_imitation.canonical_market_action(["BUY_PRODUCT", "WHEAT", 3], ledger) == ["BUY_PRODUCT", "WHEAT", 2]
+
+
+def test_canonical_market_action_leaves_atomic_orders_alone():
+    ledger = _ledger(shed={}, money=10_000.0)
+
+    assert replay_imitation.canonical_market_action(["HIRE"], ledger) == ["HIRE"]
+
+
+def _ledger(shed, money, prices=None):
+    return imitation.MarketLedger(money=money, shed=dict(shed), seeds={}, hands=0,
+                                  hires_today=0, quadrants=1, prices=dict(prices or {}))
 
 
 def test_tape_validation_tolerance_accepts_sub_one_percent_engine_version_drift():
