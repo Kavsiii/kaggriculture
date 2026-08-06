@@ -9,6 +9,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Phase 2 PPO training artifacts: reproducible output, not source.
+checkpoints/
+*.jsonl
+
 # SDD scratch: briefs, reports, review diffs. Git-ignored by design — the skill
 # treats git history as the durable record and this dir as disposable scratch.
 .superpowers/
