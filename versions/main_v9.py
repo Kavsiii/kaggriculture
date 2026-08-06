@@ -13,7 +13,11 @@ Strawberry was retested on the fixed routing and still loses (0-20).
 Stateless greedy job assignment each turn. Assumes default config (24x30=720)."""
 
 # Kaggle submission note: bundle this file together with policy.py (tar.gz, main.py at root).
-import policy
+# Archived import: uses the frozen versions/policy_v9.py sibling, not the live
+# repo-root policy.py, so future policy edits cannot silently mutate this archive.
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import policy_v9 as policy
 
 # ---------- tunables ----------
 TARGETS = {"COW": 8, "SHEEP": 6}   # no geese: 0 tiles across every top agent sampled

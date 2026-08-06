@@ -73,6 +73,10 @@ agent both sides: engine ~1.95–2.00s vs fastsim ~0.49–0.51s).
 `rollout.duel` (parallel `ProcessPoolExecutor` runner) throughput: **631.6
 games/minute** (20 games in 1.9s, 10 workers, seeds 11–20).
 
+**Archive note (final-review fix wave):** pinned at commit `a3b277f`; archived
+with `versions/policy_v9.py` (`main_v9.py` imports it under that name, not the
+live `policy.py`, so this archive stays frozen).
+
 ## v8 — 2026-08-06 — melon harvest at the real cap
 
 **Beats v7 20–0 on holdout ($99,221 vs $83,993, +18%).** 0 exceptions/10 seeds,

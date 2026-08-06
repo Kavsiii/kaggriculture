@@ -66,7 +66,7 @@ class HeuristicPolicy:
 
     def crop_for_tile(self, ctx):
         plan = self.crop_plan(ctx)
-        return plan[0][0] if plan else None
+        return next((c for c, n in plan if n > 0), None)
 
     def market_orders(self, ctx):
         """Return the ordered market list. Move main.py's market block here."""

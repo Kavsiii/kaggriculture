@@ -23,6 +23,7 @@ _MARKET = {
 PRICE_FLOOR = 1
 
 
+# main.py carries its own strategy-view CROPS (with a 'cap' field); do not unify — main.py must stay submission-standalone.
 CROPS = {
     "WHEAT":      {"seed": 10, "first": 2, "myd": 4, "interval": 0, "max": 6, "ongoing": False},
     "CARROT":     {"seed": 20, "first": 2, "myd": 3, "interval": 0, "max": 4, "ongoing": False},
@@ -855,6 +856,10 @@ def run_episode(agent0, agent1, seed, episode_steps=720, turns_per_day=24,
     iterations) -- the engine marks DONE at step >= episodeSteps - 2, so the
     final recorded step is state only and never receives an action.
     """
+    # end_of_day and several helpers hardcode engine defaults (turns_per_day=24,
+    # shop interval 3, shed capacity 100); non-default config would silently
+    # diverge from the engine, so refuse it loudly.
+    assert turns_per_day == 24, "fastsim only supports the engine default config"
     farms = [new_farm(board_size, starting_money) for _ in range(2)]
     privates = [new_private() for _ in range(2)]
     market = new_market()
