@@ -7,10 +7,15 @@ training seeds did not survive holdout. Searching those seven integers
 directly covers the same space at a fraction of the cost, which is why
 NOTES.md nominated it as the next step.
 
-Fitness is a both-seat duel against the incumbent on development seeds
-only. Seeds 31-50 are the ship-gate holdout and are never touched here.
+Fitness is a both-seat duel on development seeds only. Seeds 31-50 are the
+ship-gate holdout and are never touched here.
 
-The incumbent is now ``main.py`` itself (v11: strawberry 40 / melon 12).
+**Fitness is scored against ``field_proxy.py``, not against our own
+incumbent.** Optimising against the previous version measures the wrong
+thing: v11 beat v10 on 100% of holdout games and still loses to the field
+5-95, and the search that produced v12 used v11 as its opponent for exactly
+that reason. Beating the last version is necessary and nowhere near
+sufficient.
 
 When duelling an *archived* version, use ``versions/weights_v10.npz`` and
 never ``versions/main_v10.py``: that module probes for a file literally
@@ -66,9 +71,14 @@ V10_KNOBS = {
     "strawberry_tiles": 0,
 }
 
-# v11: the shipped incumbent and the natural place to start a search.
+# v11: strawberry ported in by hand. Beat v10 100% and still loses to the
+# field 5-95 -- kept only as a reference point.
 V11_KNOBS = dict(V10_KNOBS, melon_tiles=12, wheat_tiles=30, sheep_target=6,
                  land_quadrants=3, strawberry_tiles=40)
+
+# v12: the shipped incumbent and the natural place to start a search.
+V12_KNOBS = dict(V11_KNOBS, strawberry_tiles=46, wheat_tiles=25,
+                 sheep_target=8, hires_per_turn=6)
 
 _AGENT_TEMPLATE = '''"""Generated CMA-ES candidate -- do not edit."""
 import json
@@ -137,7 +147,7 @@ def search(objective, generations=20, popsize=12, seed=0, initial=None, sigma=3.
     """
     dimension = len(KNOB_SPACE)
     rng = np.random.default_rng(seed)
-    mean = encode(initial or V11_KNOBS)
+    mean = encode(initial or V12_KNOBS)
     coordinate_sigma = np.ones(dimension)
     path_sigma = np.zeros(dimension)
 
@@ -209,7 +219,7 @@ def main(argv=None):
     parser.add_argument("--popsize", type=int, default=12)
     parser.add_argument("--seeds", default="201-260")
     # See the module docstring: main_v10.py is v8 in disguise.
-    parser.add_argument("--baseline", default="main.py")  # v11 incumbent
+    parser.add_argument("--baseline", default="field_proxy.py")
     parser.add_argument("--out", default="runs/cmaes_v1")
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)

@@ -24,7 +24,7 @@ def test_decoded_knobs_construct_a_working_policy():
 
 def test_incumbent_knobs_round_trip_through_decode():
     """The incumbent must be representable, or the search cannot start from it."""
-    knobs = tune_cmaes.V11_KNOBS
+    knobs = tune_cmaes.V12_KNOBS
 
     assert tune_cmaes.decode(tune_cmaes.encode(knobs)) == knobs
 
@@ -33,7 +33,7 @@ def test_written_agent_module_exposes_a_callable_agent(tmp_path):
     import rollout
 
     path = tmp_path / "cand.py"
-    tune_cmaes.write_agent_module(tune_cmaes.V11_KNOBS, path)
+    tune_cmaes.write_agent_module(tune_cmaes.V12_KNOBS, path)
     action = rollout._load(str(path))({
         "player": 0, "step": 0, "day": 0, "hour": 0,
         "farms": [{"money": 3000, "tiles": [[None] * 10 for _ in range(10)],

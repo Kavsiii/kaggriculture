@@ -1,0 +1,48 @@
+"""The public field's strategy, as a duel opponent.
+
+Beating the previous version of our own agent turned out to prove almost
+nothing: v11 beat v10 on 100% of holdout games and still loses to this
+opponent 5-95. Every gate needs a duel against the field, not only against
+our lineage.
+
+The constants are the field's **standing tiles**, measured from replay
+observations rather than from its PLANT actions -- crops get replanted and
+wheat caps at 4 days, so its 66 wheat *plantings* are only ~31 simultaneous
+tiles. Mapping plantings onto stock knobs is what made the first `wheat 66`
+ablation meaningless.
+
+Measured over 8 episodes / 16 player-episodes of
+`kaggriculture-episodes-2026-08-04.zip`:
+
+    strawberry  peak 40, late-median 38
+    melon       peak 11, late-median  8
+    wheat       peak 31, late-median  3
+    cows 8, sheep 6, geese 0, 3 quadrants, land bought day 7 and day 10
+
+This is a proxy, not the field agent itself. It runs inside OUR executor,
+so it inherits our routing -- and the real field routes *better* than we do
+(productive-action share 38.9% against our 33.9%). If anything it
+understates the opposition. It also cannot adapt, where the real notebook
+may. Treat a win here as necessary, not sufficient.
+"""
+import main
+import policy
+
+
+# Standing-tile constants; see the module docstring for provenance.
+FIELD_KNOBS = {
+    "strawberry_tiles": 40,
+    "melon_tiles": 11,
+    "wheat_tiles": 31,
+    "targets": {"COW": 8, "SHEEP": 6},
+    "land_quadrants": 3,
+    "land_day": 7,
+    "hires_per_turn": 4,
+    "wheat_buffer_mult": 1.5,
+}
+
+POLICY = policy.HeuristicPolicy(**FIELD_KNOBS)
+
+
+def agent(obs):
+    return main.agent_with_policy(obs, POLICY)
