@@ -78,6 +78,20 @@ def _opp_summary(opp_farm):
 
 
 def agent(obs):
+    """Kaggle entry point. Thin wrapper around agent_with_policy(obs, POLICY)
+    so the module-global POLICY stays the single source of truth for the
+    default (non-learned) agent — test_policy.py's byte-identical stream
+    tests are the guard that this wrapper changes nothing about behaviour."""
+    return agent_with_policy(obs, POLICY)
+
+
+def agent_with_policy(obs, pol):
+    """Same executor as agent(), but takes its strategic policy as an
+    argument instead of reading the module-global POLICY. This lets
+    policy_learned.make_agent build a self-contained closure per weight set
+    — two closures over two different `pol` objects are genuinely
+    independent agents, unlike a closure that reads a shared module global
+    (which two callers would silently clobber for each other)."""
     farms = obs.get("farms") or []
     me = obs.get("player", 0)
     if me >= len(farms):
@@ -143,7 +157,7 @@ def agent(obs):
     # ---------- jobs ----------
     jobs = []  # dict: prio, pos, act, need ("wheat"/animal-name/None)
 
-    if day <= POLICY.last_day - 1:
+    if day <= pol.last_day - 1:
         for x, y in unfed:
             jobs.append({"prio": 0, "pos": (x, y), "act": ["FEED"], "need": "wheat"})
         # fetch wheat for feeders
@@ -163,22 +177,22 @@ def agent(obs):
         if not t["watered_today"]:
             if in_window:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
-            elif t["consecutive_unwatered"] >= 1 and day < POLICY.last_day:
+            elif t["consecutive_unwatered"] >= 1 and day < pol.last_day:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
         cap = cd["cap"]
         harvestable = t.get("yield_units", 0) > 0 and age >= cd["first"]
         if harvestable and (
-            (age >= cap and t["watered_today"]) or age > cap or day == POLICY.last_day
+            (age >= cap and t["watered_today"]) or age > cap or day == pol.last_day
         ):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
 
     for x, y, t in animals:
         yu = t.get("yield_units", 0)
-        if yu >= 2 or (day == POLICY.last_day and yu >= 1):
+        if yu >= 2 or (day == pol.last_day and yu >= 1):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
         if t.get("fertilizer_available"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["COLLECT_FERTILIZER"], "need": None})
-        if not t.get("cared_today") and day <= POLICY.last_day - 2 and t.get("fed_today"):
+        if not t.get("cared_today") and day <= pol.last_day - 2 and t.get("fed_today"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["CARE"], "need": None})
 
     # Place bought animals onto structures. Cows and sheep share the pasture
@@ -198,7 +212,7 @@ def agent(obs):
             claimed[struct] += len(free_pens)
 
     # build all pasture upfront (herd assembly first; pens fill as animals arrive)
-    want_past = POLICY.targets["SHEEP"] + POLICY.targets["COW"] - struct_count["PASTURE"]
+    want_past = pol.targets["SHEEP"] + pol.targets["COW"] - struct_count["PASTURE"]
     empties_sorted = sorted(empties, key=lambda p: _dist(p, (half, half)))
     bi = 0
     for _ in range(max(0, want_past)):
@@ -226,9 +240,15 @@ def agent(obs):
         "quadrants": len(farm.get("unlocked_quadrants", ["NW"])),
         "hands": len(farm.get("hands", [])),
         "farm_opp": farm_opp, "pastures": struct_count["PASTURE"],
+        # Seat identity (obs["player"], 0 or 1). HeuristicPolicy ignores it;
+        # policy_learned.LearnedPolicy uses it to key its once-per-day knob
+        # cache per farm, so one LearnedPolicy instance can safely serve
+        # both seats of a mirrored self-play episode without one farm's
+        # decision overwriting the other's mid-day.
+        "player": me,
     }
     plant_counts = {}
-    for crop, take_n in POLICY.crop_plan(ctx):
+    for crop, take_n in pol.crop_plan(ctx):
         take = rest[:take_n]
         rest = rest[take_n:]
         for pos in take:
@@ -247,7 +267,7 @@ def agent(obs):
     # A haul-eligible unit may still take urgent (prio<=1) jobs, as before.
     hauling = {
         ui for ui in free
-        if day == POLICY.last_day and hour >= 8
+        if day == pol.last_day and hour >= 8
         and sum(n for i, n in invs[ui].items() if i != "WHEAT") >= 1
     }
 
@@ -313,6 +333,6 @@ def agent(obs):
 
     # ---------- market ----------
     ctx["plant_counts"] = plant_counts
-    orders = POLICY.market_orders(ctx)
+    orders = pol.market_orders(ctx)
 
     return {"farmer": acts[0], "hands": acts[1:], "market": orders[:10]}

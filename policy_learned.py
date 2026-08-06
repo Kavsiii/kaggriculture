@@ -132,10 +132,18 @@ class LearnedPolicy(policy.HeuristicPolicy):
     numpy MLP over features.featurize(ctx). See module docstring for the
     knob -> attribute mapping and the untrained-safety guarantee.
 
-    Knob decisions are cached on ctx["day"] — crop_plan and market_orders
-    are each called many times a day (once per hour main.py's agent() runs)
-    and must not re-sample per call, or the strategic signal a Phase 2 RL
-    trainer sees is corrupted by intra-day churn.
+    Knob decisions are cached on (ctx["day"], ctx["player"]) — crop_plan and
+    market_orders are each called many times a day (once per hour main.py's
+    agent() runs) and must not re-sample per call, or the strategic signal a
+    Phase 2 RL trainer sees is corrupted by intra-day churn. The player key
+    matters because a single LearnedPolicy instance may legitimately serve
+    BOTH seats of a mirrored self-play episode (one weights array, one
+    Python object, passed as both agents to fastsim.run_episode) — without
+    it, whichever farm's turn ran first that day would decide the knobs from
+    ITS features (its own money, n_have, opponent summary), and the other
+    farm would silently inherit knobs decided from the wrong farm's
+    perspective. main.py's ctx always carries "player" (0 or 1, from
+    obs["player"]); ctx.get("player", 0) covers any caller that omits it.
     """
 
     def __init__(self, weights_path=None, **kwargs):
@@ -143,7 +151,8 @@ class LearnedPolicy(policy.HeuristicPolicy):
         self.weights_path = weights_path
         self.arrays = load_weights(weights_path) if weights_path is not None else None
         self._hand_ramp_base = self.hand_ramp
-        self._day_cache = None
+        self._day_by_player = {}
+        self._knobs_by_player = {}
         self._forced = None
         self._sell_hold = 0
 
@@ -181,13 +190,18 @@ class LearnedPolicy(policy.HeuristicPolicy):
             return
         if self.arrays is None:
             return  # untrained: identical to HeuristicPolicy, no override
+        player = ctx.get("player", 0)
         day = ctx["day"]
-        if self._day_cache == day:
-            return
-        x = features.featurize(ctx)
-        logits, _value = forward(self.arrays, x)
-        self._apply_knobs(decode_knobs(logits))
-        self._day_cache = day
+        if self._day_by_player.get(player) != day:
+            x = features.featurize(ctx)
+            logits, _value = forward(self.arrays, x)
+            self._knobs_by_player[player] = decode_knobs(logits)
+            self._day_by_player[player] = day
+        # Re-apply every call (not just on a fresh decision): the shared
+        # attributes HeuristicPolicy reads (self.melon_tiles, self.targets,
+        # ...) may have been overwritten by the OTHER farm's turn since this
+        # farm's knobs were last decided, if one instance serves both seats.
+        self._apply_knobs(self._knobs_by_player[player])
 
     def crop_plan(self, ctx):
         self._decide_knobs(ctx)
@@ -203,18 +217,30 @@ class LearnedPolicy(policy.HeuristicPolicy):
 
 
 def make_agent(weights_path):
-    """Build an agent function (obs -> action dict) backed by a
-    LearnedPolicy loaded from weights_path, suitable for fastsim.run_episode
-    or the kaggle_environments harness.
+    """Build an independent agent function (obs -> action dict) backed by
+    its own LearnedPolicy loaded from weights_path, suitable for
+    fastsim.run_episode, rollout.duel, or the kaggle_environments harness.
 
-    NOT SAFE to call twice with different weights_path values within one
-    process: it swaps the module-global main.POLICY, so a second call
-    clobbers the first call's policy (main.agent always reads whatever
-    main.POLICY currently points to). This is fine in practice because
-    rollout.py/collector.py's worker processes each import `main` fresh —
-    the module-global swap is scoped to that one process. Do not use this
-    inside a single process to run two different weight sets concurrently.
+    Returns a closure over a fresh LearnedPolicy instance that calls
+    main.agent_with_policy(obs, pol) directly — it does NOT read or mutate
+    the main.POLICY module global. Two make_agent() calls therefore yield
+    two genuinely independent agents, safe to use as both seats of one
+    fastsim.run_episode/rollout.duel call within a single process:
+
+        a = make_agent(path_a); b = make_agent(path_b)
+        fastsim.run_episode(a, b, seed)   # seat 0 truly runs weights A
+
+    (An earlier version swapped main.POLICY at module level. Two calls
+    silently collapsed onto whichever policy was constructed last, for BOTH
+    seats — main.agent always read whatever main.POLICY currently pointed
+    to. That broke rollout.duel and any A/B comparison in one process; see
+    test_two_agents_with_different_weights_are_independent.)
+
+    A single LearnedPolicy instance remains safe to serve BOTH seats of a
+    mirrored self-play episode (fastsim.run_episode(agent, agent, seed), one
+    weights array controlling both farms) — its knob cache is keyed on
+    ctx["player"] as well as ctx["day"]; see LearnedPolicy's docstring.
     """
     import main
-    main.POLICY = LearnedPolicy(weights_path)
-    return main.agent
+    pol = LearnedPolicy(weights_path)
+    return lambda obs: main.agent_with_policy(obs, pol)
