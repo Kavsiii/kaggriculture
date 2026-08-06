@@ -1,0 +1,161 @@
+# Kaggriculture — Ground Truth & Strategy Notes
+
+*Engine: kaggle-environments 1.32.4, source at
+`/opt/anaconda3/lib/python3.13/site-packages/kaggle_environments/envs/kaggriculture/kaggriculture.py`.
+Packaged README/AGENTS.md are byte-identical to the competition download — docs describe this exact engine.*
+
+## Resolved rule ambiguities (verified in source)
+
+| Question | Answer | Source |
+|---|---|---|
+| Where does SELL draw from? | **Shed only** — unit inventories are ignored (`kaggriculture.py:630-634`) | verified |
+| Where does FEED get wheat? | **Acting unit's carried inventory only**, not the shed (`kaggriculture.py:482-490`) | verified |
+| First shop unlock day | **Day 3**, then every 3 days (`next_day % 3 == 0`); all 8 shops active by day 24 (`kaggriculture.py:862-868`) | investigator |
+| `hands` list arity | Flexible: shorter → extra hands PASS; longer → extras ignored (`kaggriculture.py:914-916`) | investigator |
+| MARKET_PARAMS vs README table | **Exact match**, all 9 resources (`kaggriculture.py:41-51`) | investigator |
+
+**Logistics implications:**
+- Harvested produce must reach the shed before it can be sold → hauling routes matter. End-of-day auto-drop deposits everything, so worst case produce sells the next day.
+- Feeding requires `PICKUP WHEAT n` at the shed, then a feeding walk. Plan animal layout around shed access (shed-adjacent tiles: (4,4),(5,4),(4,5),(5,5)).
+- Shed cap (100, overflow silently discarded) + sell-from-shed-only → sell down continuously, every turn if needed (10 orders/turn, any quantity each).
+
+## Economic model (reproduces engine price table exactly)
+
+Scripts: `market.py`, `econ.py` in session scratchpad.
+
+> **⚠️ Regime check (measured 2026-08-05, v2).** Everything below describes the
+> *glut* regime — what happens if you produce at scale. Our agent never gets
+> there. Measured end-of-season inventories sit **below `I0`** for every premium
+> good (WOOL I0−354 → **$250**, above its $200 base; MILK $285; MELON $283):
+> town demand outruns our production and prices **rise** all season. We are
+> production-constrained, not market-constrained, so "pace sales against town
+> drain" is solving a problem we don't have — sell everything on sight. Only
+> FERTILIZER glutted (+321 → $36), as predicted. Re-read this section only if a
+> real opponent starts flooding the market. See `versions/VERSIONS.md`.
+
+### Price regimes — dump revenue from I0 (cumulative $ / avg $ per unit)
+
+| Product | Base | 50u | 100u | 200u | Floors at |
+|---|---|---|---|---|---|
+| Egg | 50 | 2,244/$45 | 4,371/$44 | 8,510/$43 | never |
+| Wheat | 25 | 1,127/$23 | 2,193/$22 | 4,293/$21 | never |
+| Melon | 250 | 12,098/$242 | 21,721/$217 | 26,527/$133 | 159 |
+| Tomato | 60 | 2,411/$48 | 4,318/$43 | 7,221/$36 | 530 |
+| Carrot | 35 | 1,482/$30 | 2,738/$27 | 4,832/$24 | 843 |
+| Wool | 200 | 7,655/$153 | 7,969/$80 | 8,069/$40 | **60** |
+| Milk | 160 | 5,430/$109 | 6,205/$62 | 6,305/$32 | **77** |
+| Strawberry | 120 | 3,648/$73 | 3,847/$38 | 3,947/$20 | **63** |
+
+Premium goods (wool/milk/strawberry/melon) crash to the $1 floor fast — pace sales against town drain. Eggs and wheat never floor (log above-curve): the scalable lines.
+
+### Season town drain (sustainable sell volume, expected values)
+
+Shops unlock d3..d24, ~16.5 expected active days each; town center = 134/product.
+
+| Product | Season drain | Drain × base |
+|---|---|---|
+| Milk | 431 | $68,960 |
+| Wool | 332 | $66,400 |
+| Strawberry | 530 | $63,600 |
+| Melon | 134 (town center only — **no shop demand**) | $33,500 |
+| Tomato | 332 | $19,920 |
+| Egg | 332 | $16,600 |
+| Wheat | 629 | $15,725 |
+| Carrot | 431 | $15,085 |
+| Fertilizer | **0 — nothing consumes it; sell early, price never recovers** | — |
+
+Drain is shared with the opponent. Opponent farm + market inventory are public → watch what they saturate, pivot.
+
+### Production lines
+
+| Line | $/action @ base | Note |
+|---|---|---|
+| Sheep + daily CARE | $110 | 4× base rate; ~10 sheep saturate the whole wool market |
+| Melon | $109 | best crop, but demand-capped ~134/season (~22 tiles/season) |
+| Cow + daily CARE | $97 | 3× base rate; ~13 cows saturate milk |
+| Goose + CARE | $50 | 2× rate; **uncapped** — the volume base |
+| Carrot | $14 | filler |
+| Wheat | $13 | grow for feed, not for profit |
+
+CARE banks +1/fed-and-cared day, paid on next production — the highest-leverage action for cows/sheep.
+
+### Labor & feed
+
+- Hands: fib pricing, resets daily. ≤13 hands ≈ <$10/action (day cost $609, 336 actions/day). Steep cliff after ~16.
+- Wheat feed tax: buying 500 wheat costs ~$20k and drives price $25→$47 (also inflates opponent's wheat sells). Grow feed wheat.
+- Land $1k/$2k/$4k on $3k start. NE first (first daily hire spawns at locked (5,4)).
+
+### Key gotchas
+
+- Seed starts `consecutive_unwatered=1` → **water the same day you plant** or it weeds overnight.
+- New animal starts `consecutive_unfed=0` → survives day 1 unfed.
+- Watering only *needed* every other day for survival; daily watering only pays inside bonus window (`ceil(max_yield_day/2)` onward).
+- Tomato/strawberry cap at 4 scheduled yields, then decay to weed.
+- Buy-then-sell nets exactly $0 — no arbitrage.
+
+## Baselines (720-step local run)
+
+- `starter`: **$3,508** final (+$508). PASSes 671/720 turns, farms one carrot patch. Trivial to beat.
+- `random`: $0 (spends itself broke).
+- Replay: `replay.json` in session scratchpad.
+
+## Agent — see `versions/VERSIONS.md` for the full changelog
+
+**Current: v8.** Beats v7 **20–0 on holdout** ($99.2k vs $84.0k). Three
+quadrants, cows 8 / sheep 6, 28 melon tiles, hiring ramp 4→12.
+
+⚠️ **Do not compare versions using the vs-`starter` score.** v8 scores *lower*
+than v7 solo ($145.3k vs $157.0k) while beating it 20–0 head-to-head: more
+melon throughput crashes the price further when nobody contests it. Solo scores
+also are not comparable to the $156k top-quartile figure, which comes from
+agents playing each other. Head-to-head, both seats, holdout seeds — always.
+
+**The engine is the source of truth, not the docs** (confirmed by organizers in
+discussion #732450; the data bundle still shipped the old docs afterwards). The
+one discrepancy that cost us: melon's documented `max_yield_day = 12` is not
+when yield stops rising — it caps at **age 10**, so harvesting at 12 burned two
+dead tile-days per cycle. `CROPS` now separates `cap` (harvest age) from `myd`
+(watering window).
+
+**Never PLANT at hour 23** — a seed starts at `consecutive_unwatered = 1` and
+the end-of-day refresh runs on that same step, so it is weeded before it can be
+watered. This was 7.5% of all plantings and nearly every crop death; fixing it
+was worth +8.6%. Local harness now scans *every* step for `ERROR` status: the
+interpreter force-sets `DONE` on the final step, so a crashed agent otherwise
+looks exactly like a bad strategy.
+
+**Routing was the bottleneck, and fixing it changed what strategy is
+affordable.** Productive-action share went 18% → **34%** (top agents ~39%) via
+two rules: finish every job on the tile you already stand on, and match jobs to
+their nearest free unit globally instead of letting units pick in index order.
+
+**The lesson worth keeping:** land lost 10/10 under v4's routing and wins 10/10
+under v5's — *same purchase, opposite verdict*. Resource conclusions are only
+valid for the logistics that existed when they were measured. Strawberry,
+retested on the fixed routing, still loses 0–20; melon suits our farm better.
+Full ablation tables in `versions/VERSIONS.md`.
+
+**Methodology warning:** solo scores vs `starter` are misleading — it barely
+trades, leaving the whole shared market free. The herd retune looked like +$5k
+solo and was **noise** under competition. Always confirm with head-to-head
+duels in both seat orders.
+
+## Agent v1 (superseded, `versions/main_v1.py`)
+
+Stateless greedy job-assignment agent + `run_match.py` harness. Strategy: 10 geese / 8 sheep / 8 cows with daily CARE, wheat grown for feed (acreage = 2 + herd size), 10 melon tiles on far land, fertilizer sold on sight, premium sales price-gated at 55% of base (self-paces to town drain), ≤13 hands, build-all-pens-upfront, feed-money reserve of $40/animal before any animal purchase.
+
+**Results (720 steps, seeds 1–6):** vs `starter` 56k–74k final bank, all wins (~16–21× its profit). Self-play both sides 46k–62k, near-symmetric, sides trade wins — mirror-fair. Self-play totals run ~15k below solo: shared town drain split between players, as the econ model predicts.
+
+**Tuning findings (measured, 3 seeds each):**
+- Build-on-demand pens < build-all-upfront: crops squatting near-shed tiles delay herd placement; herd beats melons.
+- Feed starvation was the big leak: animal buys drained cash to ~$25, feed buys then failed → base-1 production, voided care bonuses, goose escapes (14 bought for 10 pens). Feed reserve fixed it.
+- Front-loading wheat acreage (4+2×herd) destabilized self-play — reverted.
+- Seed-to-seed noise is ±8k; differences below that are not signal. Use ≥5 seeds for future A/Bs.
+
+**Known v1 limits (upgrade paths):** no opponent modeling (public farm + market inventory unused); no tomato/strawberry lines; hires fixed at 13 (no late-season taper); melon second wave partially unrealized.
+
+## Setup status
+
+- kaggle CLI 2.2.4 (`/opt/anaconda3/bin/kaggle`), token at `~/.kaggle/access_token`
+- `kaggle-environments` 1.32.4 in Anaconda base — run local sims with `/opt/anaconda3/bin/python`
+- Entry deadline **2026-09-23**

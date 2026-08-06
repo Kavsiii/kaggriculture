@@ -1,0 +1,11 @@
+# Replay datasets: ~479MB of downloaded zips + extracted JSON, re-downloadable
+# via `kaggle datasets download` / `kaggle competitions replay`.
+episodes/
+
+# Competition data bundle is re-downloadable via `kaggle competitions download`
+kaggriculture-data/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.superpowers/

@@ -1,0 +1,235 @@
+# Agent version history
+
+`main.py` at the repo root is always the live/submission copy (Kaggle requires
+`main.py` with an `agent` function). Before editing, copy it here as `main_vN.py`.
+
+Benchmark note: **solo scores vs `starter` are misleading** — `starter` barely
+trades, so it leaves the whole shared market free. Always confirm a change with
+head-to-head duels in both seat orders before believing it.
+
+---
+
+## v8 — 2026-08-06 (current) — melon harvest at the real cap
+
+**Beats v7 20–0 on holdout ($99,221 vs $83,993, +18%).** 0 exceptions/10 seeds,
+44.7 ms worst turn.
+
+From the organizer discussion thread (#732450) on doc-vs-engine discrepancies.
+Staff confirmed **the engine is the source of truth** and the docs have been
+corrected — note our re-downloaded `README.md`/`AGENTS.md` were still the Aug 4
+versions, so the data bundle lagged the announcement.
+
+**The one actionable item: melon's documented `max_yield_day` of 12 is not when
+yield stops rising.** Verified directly against the engine — a watered melon
+reaches the cap of 6 at **age 10**; ages 11 and 12 add nothing. We harvested at
+`age >= myd` = 12, burning **2 dead tile-days per melon cycle across 28 tiles**.
+`CROPS` now carries a separate `cap` (harvest age) alongside `myd` (which still
+drives the watering window and must match the engine). It also makes
+`MELON_PLANT_UNTIL = 19` correct: 19 + 10 = day 29.
+
+⚠️ **Metric divergence worth remembering:** v8 scores *lower* than v7 against
+`starter` ($145.3k vs $157.0k) while winning 20–0 head-to-head. Faster recycling
+produces more melons, which crashes the price further in solo play where we are
+the only seller. Head-to-head is the honest metric; the solo number is an
+artifact of an uncontested market.
+
+**Everything else in the thread we already had right** — care bonus is +1/day
+(our model assumed +1), fertilizer is sellable (we sell it), DIG only clears
+empty structures (we only dig weeds), shed access is (4,4)/(5,4)/(4,5)/(5,5)
+(exactly our constants), market orders need no shed adjacency (we assume this),
+strawberry caps at 4 yields (matches our rejected tests). The planting-day
+weeding rule they document is the **same bug we independently found and fixed in
+v7** — an unwatered seed dies that night.
+
+## v7 — 2026-08-06 (SUBMITTED id `55279538`) — code review fixes
+
+**Beats v6 20–0 on holdout ($95,329 vs $89,992).** vs `starter` mean
+**$157,004** — now past the top-quartile real-world median of $156k. 0
+exceptions/10 seeds, 19.5 ms worst turn, 332 lines.
+
+Found by a dispatched code review of v6. The routing rewrite itself was
+verified clean (no `acts[ui] is None` in 7,190 turns, `hands` length always
+correct, no mutation-during-iteration, 0.06% of the timeout budget) — the real
+bug was upstream in job construction.
+
+- **`main.py:187` — never PLANT at hour 23.** A seed starts at
+  `consecutive_unwatered = 1` and `_end_of_day` runs on that same step, so an
+  hour-23 planting is weeded before it can ever be watered. It was **7.5% of
+  all plantings** and accounted for essentially every crop death. One condition;
+  **+8.6% head-to-head, 20/20 on holdout**. Hour 22 is fine (waterable at 23) —
+  cutting at 21 or 22 measurably regresses.
+- **`run_match.py` — the harness could not see a crashed agent.** The
+  interpreter force-sets `DONE` on the final step, overwriting `ERROR`, so a
+  forfeit looked identical to a strategy regression. Now scans every step;
+  verified against an injected exception.
+- Distinct pastures for cows vs sheep (both sliced from index 0, so one PLACE
+  no-oped); `.get` guard on `animal_count`; `or shed_tiles` fallback on
+  `shed_access`; default on the `HAND_RAMP` `next()`. Dead COOP machinery removed.
+
+**Process note:** the v6 constants were tuned against the buggy baseline, so
+they were re-tuned afterwards. `WHEAT_TILES=60` had looked like a large gain —
+post-fix it is noise, because more wheat tiles simply meant more hour-23
+plantings. Tuning on top of a bug measures the bug.
+
+## v6 — 2026-08-06 (SUBMITTED id `55278939`) — routing fix, and the land reversal
+
+**Beats v4 20–0 on holdout ($115,049 vs $68,959, +67%)** and v5 20–0
+($104,891 vs $71,570). vs `starter` mean **$145,170** — approaching the
+top-quartile median of $156k. Productive-action share **18% → 34%** (top
+agents ~39%). 0 exceptions/10 seeds, 10/10 DONE, 19.2 ms worst turn, 318 lines.
+
+### The headline: routing changed which strategy is affordable
+
+Two rules, both inside the existing assignment loop:
+
+- **R1 tile-exhaustion** — a unit finishes every job on the tile it already
+  stands on before consulting the global list. One walk buys ~4 animal actions
+  instead of 1.
+- **R2 job-centric matching** — jobs are assigned to their nearest free
+  eligible unit globally, instead of units picking in index order. Stability
+  falls out of determinism, so it stays stateless per turn.
+
+Then **land reversed**. Extra quadrants lost 10/10 under v4's routing and win
+10/10 under v5's — *same purchase, opposite verdict* — because the farm can
+finally service tiles it could only previously reach. Melon then scales 11 → 28
+tiles (+$6.6k). Every earlier "land is bad" measurement was real but
+conditional on routing quality; conclusions about resources are only valid
+for the logistics that existed when they were measured.
+
+### Ablation
+
+| Config | vs v4 (seeds 1–5) |
+|---|---|
+| R2 only | 60,006 **w10** |
+| R1+R2 | 59,202 **w10** (wins holdout: 71,320 vs 62,584) |
+| R1 only | 56,650 **w10** |
+| R3 pre-position idle units | 58,777 **w0** — loses alone, and a **dead knob** alongside R1+R2 (byte-identical results: they already claim every useful unit). Deleted. |
+| all rules off | reproduces v4 exactly — harness sanity check |
+
+Then on the 3-quadrant farm: 4th quadrant **worse** (w1 — top agents also stop
+at 3), herd 12/10 and 16/12 both **much worse** (w0), hands beyond 12 flat.
+
+### Strawberry: retested on fixed routing, still rejected
+
+The top-agent signature line (40 tiles, 536 sold) lost **0–20** even after the
+routing fix ($92,788 vs $110,447). Two independent retests now say our farm
+does better on melon. Dropped for good; the code is in
+`main_v4_experimental_strawberry_land.py` if it ever warrants a third look.
+
+## v4 — 2026-08-05 (SUBMITTED 2026-08-06) — replay-informed: drop the geese
+
+**Beats v3 20–0 on holdout seeds 11–20 ($80,134 vs $67,986, +18%).** vs `starter`
+mean $98,981. 0 exceptions/10 seeds, 10/10 DONE, self-play symmetric, 15.4 ms
+worst turn. 282 lines.
+
+Built from analysis of the `kaggriculture-episodes-2026-08-04` dataset
+(`analyze_episodes.py`; 60 episodes / 120 agent-games, top quartile banking a
+median **$156k** against our $89k in real play).
+
+### What top agents do — and what actually transferred
+
+| Their behaviour | Ours (v3) | Transferred? |
+|---|---|---|
+| **0 goose tiles** (every agent sampled) | 6 geese | ✅ **the whole win** |
+| Hiring ramp 4 → 12 | flat 10 | ✅ marginal (78.8k vs 78.2k flat) |
+| **40 strawberry tiles**, 536 sold | none | ❌ no gain at any size tested |
+| **3 quadrants** (20/20 unanimous) | 1 | ❌ still loses head-to-head |
+| Cows 8 / sheep 6 | 6 / 4 | ✅ folded in |
+
+Changes: `TARGETS = {COW: 8, SHEEP: 6}` (geese removed entirely, along with
+`BUILD_COOP` and the egg sell path), `HAND_RAMP = ((0,4),(6,6),(9,12))`,
+melon 8 → 11 tiles, and wheat split into a feed claim plus a surplus claim.
+
+### The failed copy is the most useful result
+
+Porting their full strategy (40 strawberry + 3 quadrants) **lost 0–20** to v3
+— $66,777 vs $75,023. Diagnosis: on a 3-quadrant farm our movement share jumps
+**52% → 75%**, the strawberry beds die unwatered (19 seeds bought, **0 tiles
+alive at season end**, 17 berries sold), and land + $100 seeds leave us broke
+through day 9.
+
+**Routing is our bottleneck, not crop selection.** Top agents run 39% productive
+actions; we run 18–22%. Their composition presupposes logistics we do not have.
+Fix assignment/pathing first, and strawberry + land become the payoff — that
+experiment is preserved verbatim in `main_v4_experimental_strawberry_land.py`.
+
+A tile-allocation bug nearly hid this: a flat `WHEAT_TILES = 30` claim ran ahead
+of strawberry and consumed every free tile, so three "different" strawberry
+configs returned byte-identical scores. Ordering is now feed-wheat → cash crops
+→ surplus wheat. **Identical results across configs means a dead knob, not a
+tie** — the same tell that exposed the v2 price gate.
+
+## v3 — 2026-08-05 (SUBMITTED, id `55277638`) — YAGNI pass
+
+**Submitted to Kaggle 2026-08-05, submission id `55277638`** ("v3 compact herd").
+Check with `kaggle competitions submissions kaggriculture`; once it has played,
+`kaggle competitions episodes 55277638`, then `kaggle competitions replay <EP>`
+and `kaggle competitions logs <EP> 0` to see how it does against real opponents.
+
+
+Pure deletion. **Strength unchanged** (vs v2 on holdout: 76,272 vs 76,761, 10–10
+wins — inside noise; same 20–0 over v1). 282 → 277 lines, five fewer moving parts.
+
+Every constant was neutralized one at a time and measured before cutting:
+
+| Cut | Measured |
+|---|---|
+| `ANIMAL_DEADLINE` | **exactly 0 delta** — targets are always met long before the deadline |
+| Mid-season hauling (`HAUL_AT`) | removing it scored **+$1,079** solo, neutral head-to-head. ⚠️ The reasoning originally recorded here ("end-of-day auto-drop banks everything") is **false** — `_drop_inventories_to_shed` caps at `shedCapacity=100` and silently discards overflow (~158 units, **$1.4k/episode**). The conclusion still holds (a carry-threshold guard measured a wash), but the mechanism does not. Corrected 2026-08-06. |
+| `WHEAT_TILES` | never bound **in v3**: `min(28, 2 + n_animals)`, `n_animals ≤ 16`. ⚠️ No longer true — since v6 it is a real third-pass target and it binds. Re-measured post-hour-23-fix: 44 and 60 are both inside noise (12–8 on 20 holdout games), so 30 stands. Corrected 2026-08-06. |
+| unused `ANIMALS` fields, `center`, `market` local | never read |
+| `SELLABLE` STRAWBERRY/TOMATO/CARROT | never grown, so never in the shed |
+
+**Kept — measured load-bearing:** `FEED_CARRY` (−$39k if set to 1),
+`WHEAT_BUFFER_MULT` (−$73k at 0), `MELON_PLANT_UNTIL` (−$1.4k), final-day haul
+(inventory held at game end is never sold).
+
+## v2 — 2026-08-05
+
+Compact single-quadrant strategy. **Beats v1 20–0 on holdout seeds 11–20
+($80,216 vs $49,297, +63%)** — seeds never used in tuning.
+
+Changes from v1:
+- **No land purchases** (deleted `BUY_LAND` + `LAND_BANK`). Head-to-head 10/10,
+  $71.9k vs $48.6k. Extra quadrants cost $7k *and* lengthen every walk; movement
+  share drops 61% → 52% without them.
+- `MAX_HANDS` 13 → **10**. Measured curve: 4→$49.5k, 6→$65.2k, 8→$73k,
+  **10→$74.1k**, 12→$69.0k. Note `HIRES_PER_TURN=4` over 3 hours caps effective
+  hands at 12, so any value ≥12 is the same agent.
+- `TARGETS` 10/8/8 → **6/4/6**, `MELON_TILES` 10 → **8**.
+- **Deleted the price gate** (`SELL_GATE`, `GATED`, `_gated_sell_n`, and the
+  local price model). It never fired — 0 throttles in 46 calls — and scored
+  identically at gate 0.0 / 0.55 / 0.75. It could only ever *block* a sale, and
+  unsold stock scores $0 at season end. 330 → 282 lines.
+
+Verification: 0 exceptions / 10 seeds, 10/10 `DONE`, self-play symmetric
+(diff $0–563), worst-case turn 13.7 ms vs the 1 s `actTimeout`.
+
+### Key finding: we are production-constrained, not market-constrained
+
+Instrumenting the market showed final inventories **below** `I0` for every
+premium good — WOOL at I0−354 → **$250** (above its $200 base), MILK $285,
+MELON $283. Town demand outruns our production, so prices *rise* all season.
+NOTES.md's "pace sales against town drain" premise does not apply at this scale.
+Only FERTILIZER glutted (+321 → $36), exactly as the econ model predicted, since
+nothing in town consumes it.
+
+### Dead ends — tested, don't revisit
+- Market-order truncation: not happening (0/720 turns hit the 10-order cap).
+- Scaling up production: all-land 20/10/10 → $42.2k (0/10); NE-only 12/8/8 →
+  $56.5k (0/10). More tiles lose; the farm is labor/routing-bound, not tile-bound.
+- Herd retune in isolation is **noise** under competition (62,783 vs 62,432),
+  though it wins on win-count. The solo-vs-starter test overstated it.
+- Melon *is* real: melon8 vs melon0 → 10/10, +$5.3k.
+
+---
+
+## v1 — 2026-08-05
+
+First working agent. Stateless greedy job assignment, animal engine with daily
+CARE, wheat grown for feed, fertilizer sold on sight, premium sales price-gated,
+buys all four quadrants, up to 13 hands.
+
+Scores: $56k–77k vs `starter` (mean $68.6k, sd $7.4k over 10 seeds); self-play
+symmetric ~$50k/side. Stable, no crashes. Superseded by v2 — its land-buying and
+over-hiring were the two big leaks.
