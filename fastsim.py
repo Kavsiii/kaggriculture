@@ -77,6 +77,35 @@ def _shape(func, x):
     return x
 
 
+ANIMALS = {
+    "GOOSE": {"cost": 300, "structure": "COOP",    "first": 4, "interval": 1, "held": 4, "product": "EGG"},
+    "COW":   {"cost": 400, "structure": "PASTURE", "first": 8, "interval": 2, "held": 6, "product": "MILK"},
+    "SHEEP": {"cost": 500, "structure": "PASTURE", "first": 6, "interval": 3, "held": 6, "product": "WOOL"},
+}
+
+
+def refresh_animal(animal, placed_day, fed_today, cared_today,
+                   consecutive_unfed, pending_care_bonus, yield_units, day):
+    """One animal's end-of-day update. Mirrors _daily_refresh_animals."""
+    a = ANIMALS[animal]
+    next_day = day + 1
+    unfed = 0 if fed_today else consecutive_unfed + 1
+    if unfed >= 2:
+        return {"kind": a["structure"]}          # animal escaped, structure remains
+
+    y = yield_units
+    bonus_bank = pending_care_bonus
+    days_since_first = next_day - placed_day - a["first"]
+    if days_since_first >= 0 and days_since_first % a["interval"] == 0:
+        bonus = bonus_bank if fed_today else 0
+        y = min(a["held"], y + 1 + bonus)
+        bonus_bank = 0
+    if cared_today and fed_today:
+        bonus_bank += 1
+    return {"kind": "ANIMAL", "yield_units": y, "consecutive_unfed": unfed,
+            "pending_care_bonus": bonus_bank, "fertilizer_available": True}
+
+
 def price(item, inv):
     base, I0, T, bf, bt, af, at = _MARKET[item]
     if inv < I0:

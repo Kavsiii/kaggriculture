@@ -66,3 +66,42 @@ def test_price_matches_engine_across_inventory_range(item):
             f"{item} @ inv={inv}: fastsim={fastsim.price(item, inv)} "
             f"engine={ref.market_price(item, inv)}"
         )
+
+
+def _engine_refresh_animal(animal, placed_day, fed, cared, unfed, bonus, yield_units, day):
+    farm = ref._new_farm(10, 3000)
+    tile = ref._new_animal(animal, placed_day)
+    tile["fed_today"] = fed
+    tile["cared_today"] = cared
+    tile["consecutive_unfed"] = unfed
+    tile["pending_care_bonus"] = bonus
+    tile["yield_units"] = yield_units
+    farm["tiles"][0][0] = tile
+    ref._daily_refresh_animals(farm, day)
+    return farm["tiles"][0][0]
+
+
+@pytest.mark.parametrize("animal", ["GOOSE", "COW", "SHEEP"])
+def test_animal_daily_refresh_matches_engine(animal):
+    """End-of-day animal update must match the engine: production schedule,
+    care-bonus payout (+1/day, engine value), escape after 2 unfed days."""
+    for age in range(0, 14):
+        for fed in (False, True):
+            for cared in (False, True):
+                for unfed in (0, 1):
+                    for bonus in (0, 2):
+                        want = _engine_refresh_animal(
+                            animal, 0, fed, cared, unfed, bonus, 0, age)
+                        got = fastsim.refresh_animal(
+                            animal, 0, fed, cared, unfed, bonus, 0, age)
+                        escaped = "animal" not in want
+                        assert (got["kind"] != "ANIMAL") == escaped, (
+                            f"{animal} age={age} fed={fed} unfed={unfed}: "
+                            f"escape mismatch")
+                        if not escaped:
+                            for f in ("yield_units", "consecutive_unfed",
+                                      "pending_care_bonus", "fertilizer_available"):
+                                assert got[f] == want[f], (
+                                    f"{animal} age={age} fed={fed} cared={cared} "
+                                    f"unfed={unfed} bonus={bonus}: {f} "
+                                    f"{got[f]} != {want[f]}")
