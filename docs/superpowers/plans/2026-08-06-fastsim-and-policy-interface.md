@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Run everything with `/opt/anaconda3/bin/python` — system `python3` lacks `kaggle-environments`.
-- **This project is not a git repository.** Do NOT run `git init` or `git commit`. "Checkpoint" steps mean: run the full test suite, then copy the agent to `versions/` if it changed.
+- **Git is available** (repo initialised 2026-08-06, work happens on branch `fastsim-policy-interface`). Commit at the end of each task with a descriptive message. `episodes/` and `kaggriculture-data/` are gitignored — never `git add -f` them, they are ~479MB of re-downloadable data. "Checkpoint" steps mean: run the full test suite, commit, and copy the agent to `versions/` if it changed.
 - The reference engine is authoritative. Never assert hand-computed expectations for engine behaviour — always compare against `kaggle_environments`.
 - `main.py` must remain a valid Kaggle submission: a module exposing `agent(obs)`, no import-time side effects, worst-case turn well under the 1 s `actTimeout`.
 - Agent behaviour changes must be validated head-to-head, both seat orders, on holdout seeds 11–20. Never trust a solo score vs `starter`.

@@ -1,0 +1,131 @@
+"""Strategic decisions — the ~9.5% of emissions that are real choices.
+
+The executor in main.py handles the mechanically-forced 97.4% (water a dry
+plant, feed a hungry animal, harvest a ripe crop). Only the decisions below are
+learnable, so only these are behind an interface that Phase 2 can swap.
+"""
+
+
+class HeuristicPolicy:
+    """Reproduces v8 exactly. The floor that any learned policy must beat."""
+
+    def __init__(self, melon_tiles=28, wheat_tiles=30, wheat_plant_until=24,
+                 melon_plant_until=19, targets=None,
+                 hand_ramp=((0, 4), (6, 6), (9, 12)), hires_per_turn=4,
+                 land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
+                 last_day=29, sellable=None, seed_costs=None, animal_costs=None):
+        self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
+        self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
+        self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
+        self.wheat_plant_until = wheat_plant_until  # harvest by day 28
+        self.melon_plant_until = melon_plant_until  # harvest by day 29
+        self.hand_ramp = hand_ramp              # (from_day, hands) — matches top agents' curve
+        self.hires_per_turn = hires_per_turn
+        self.wheat_buffer_mult = wheat_buffer_mult  # shed wheat kept back from selling, x animal count
+        self.last_day = last_day
+        self.land_quadrants = land_quadrants    # NW+NE+SW. The 4th quadrant measured worse,
+        self.land_day = land_day                # exactly where every top agent stopped too.
+        # Everything except wheat (held back as feed) is sold on sight. A price
+        # gate was tried and removed: at this production scale the town drains
+        # faster than we supply, so premium prices sit ABOVE base all season and
+        # the gate never fired. It could only ever block a sale, and unsold
+        # stock scores $0 at season end.
+        self.sellable = sellable or ("FERTILIZER", "WOOL", "MILK", "MELON")
+        self.seed_costs = seed_costs or {"WHEAT": 10, "MELON": 80}
+        self.animal_costs = animal_costs or {"COW": 400, "SHEEP": 500}
+
+    def crop_plan(self, ctx):
+        """Return [(crop, count), ...] claims in nearest-first tile order.
+
+        Feed wheat first (the herd starves without it), then melon, then
+        surplus wheat on whatever is left. Ordering matters: a flat
+        wheat_tiles claim ahead of the cash crops silently starves them of
+        every tile. Never plant at hour 23: a seed starts at
+        consecutive_unwatered=1 and the end-of-day refresh runs on that same
+        step, so it is weeded before it can ever be watered. Hour 22 is still
+        fine — it can be watered at 23.
+        """
+        day, hour = ctx["day"], ctx["hour"]
+        n_animals = ctx["n_animals"]
+        n_have = ctx["n_have"]
+        avail = ctx["available_tiles"]
+        plan = []
+        counts = {}
+        for crop, target, until in (
+            ("WHEAT", 2 + n_animals, self.wheat_plant_until),
+            ("MELON", self.melon_tiles, self.melon_plant_until),
+            ("WHEAT", self.wheat_tiles, self.wheat_plant_until),
+        ):
+            want = (max(0, target - n_have[crop] - counts.get(crop, 0))
+                    if day <= until and hour < 23 else 0)
+            take = min(want, avail)
+            avail -= take
+            plan.append((crop, take))
+            counts[crop] = counts.get(crop, 0) + take
+        return plan
+
+    def crop_for_tile(self, ctx):
+        plan = self.crop_plan(ctx)
+        return next((c for c, n in plan if n > 0), None)
+
+    def market_orders(self, ctx):
+        """Return the ordered market list. Move main.py's market block here."""
+        day, hour = ctx["day"], ctx["hour"]
+        money = ctx["money"]
+        n_animals = ctx["n_animals"]
+        shed = ctx["shed"]
+        seeds = ctx["seeds"]
+        farm = ctx["farm"]
+        plant_counts = ctx["plant_counts"]
+        animal_count = ctx["animal_count"]
+        carried_animals = ctx["carried_animals"]
+        unfed_count = ctx["unfed_count"]
+        carried_wheat = ctx["carried_wheat"]
+
+        orders = []
+        wheat_buffer = 0 if day >= self.last_day else int(n_animals * self.wheat_buffer_mult)
+        surplus = shed.get("WHEAT", 0) - wheat_buffer
+        if surplus > 0:
+            orders.append(["SELL", "WHEAT", surplus])
+        for item in self.sellable:
+            have = shed.get(item, 0)
+            if have > 0:
+                orders.append(["SELL", item, have])
+
+        budget = money - 50
+        # hire — ramp with the workload rather than paying for idle hands on day 0
+        want_hands = next((n for d, n in reversed(self.hand_ramp) if day >= d), 0)
+        if hour <= 2 and day <= self.last_day:
+            cur = len(farm.get("hands", []))
+            for _ in range(min(self.hires_per_turn, want_hands - cur)):
+                orders.append(["HIRE"])
+        n_quad = len(farm.get("unlocked_quadrants", ["NW"]))
+        if n_quad < self.land_quadrants and day >= self.land_day:
+            cost = [1000, 2000, 4000][n_quad - 1]
+            if budget >= cost:
+                orders.append(["BUY_LAND"])
+                budget -= cost
+        # feed shortfall
+        need_feed = unfed_count - (shed.get("WHEAT", 0) + carried_wheat)
+        if need_feed > 0 and day <= self.last_day - 1 and budget > 0:
+            n = min(need_feed + 4, max(1, int(budget // 60)))
+            orders.append(["BUY_PRODUCT", "WHEAT", n])
+            budget -= n * 45
+        # seeds
+        for crop, njobs in plant_counts.items():
+            want = njobs - seeds.get(crop, 0)
+            cost = self.seed_costs[crop]
+            if want > 0 and budget >= cost:
+                n = min(want, int(budget // cost))
+                orders.append(["BUY_SEED", crop, n])
+                budget -= n * cost
+        # animals: buy while under target, but always leave ~2 days of feed money —
+        # a starved herd escapes and voids care bonuses (worse than a smaller herd)
+        feed_reserve = 40 * (n_animals + 1)
+        for a, cost in self.animal_costs.items():
+            total = animal_count[a] + shed.get(a, 0) + carried_animals[a]
+            if total < self.targets[a] and budget >= cost + feed_reserve:
+                orders.append(["BUY_ANIMAL", a, 1])
+                budget -= cost
+
+        return orders

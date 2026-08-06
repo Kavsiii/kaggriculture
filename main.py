@@ -12,19 +12,13 @@ Strawberry was retested on the fixed routing and still loses (0-20).
 
 Stateless greedy job assignment each turn. Assumes default config (24x30=720)."""
 
+# Kaggle submission note: bundle this file together with policy.py (tar.gz, main.py at root).
+import policy
+
 # ---------- tunables ----------
 TARGETS = {"COW": 8, "SHEEP": 6}   # no geese: 0 tiles across every top agent sampled
-MELON_TILES = 28                   # peak measured on the 3-quadrant farm
-WHEAT_TILES = 30                   # surplus beyond feed is sold; capped by free tiles
-WHEAT_PLANT_UNTIL = 24             # harvest by day 28
-MELON_PLANT_UNTIL = 19             # harvest by day 29
-HAND_RAMP = ((0, 4), (6, 6), (9, 12))  # (from_day, hands) — matches top agents' curve
-HIRES_PER_TURN = 4
 FEED_CARRY = 8                     # wheat per PICKUP for feeding walks
-WHEAT_BUFFER_MULT = 1.5            # shed wheat kept back from selling, x animal count
 LAST_DAY = 29
-LAND_QUADRANTS = 3                 # NW+NE+SW. The 4th quadrant measured worse,
-LAND_DAY = 3                       # exactly where every top agent stopped too.
 
 # ---------- game constants (mirror engine) ----------
 ANIMALS = {
@@ -40,11 +34,10 @@ CROPS = {
     "WHEAT": {"seed": 10, "first": 2, "myd": 4, "cap": 4},
     "MELON": {"seed": 80, "first": 10, "myd": 12, "cap": 10},
 }
-# Everything except wheat (held back as feed) is sold on sight. A price gate was
-# tried and removed: at this production scale the town drains faster than we
-# supply, so premium prices sit ABOVE base all season and the gate never fired.
-# It could only ever block a sale, and unsold stock scores $0 at season end.
-SELLABLE = ("FERTILIZER", "WOOL", "MILK", "MELON")
+
+# Strategic decisions (crop-planting targets, market orders) live behind this
+# policy interface; Phase 2 swaps in a learned policy without touching this file.
+POLICY = policy.HeuristicPolicy()
 
 
 def _step_toward(pos, target):
@@ -190,23 +183,21 @@ def agent(obs):
     for _, _, t in plants:
         if t["crop"] in n_have:
             n_have[t["crop"]] += 1
-    # Feed wheat first (the herd starves without it), then melon, then surplus
-    # wheat on whatever is left. Ordering matters: a flat WHEAT_TILES claim
-    # ahead of the cash crops silently starves them of every tile.
-    # Never plant at hour 23: a seed starts at consecutive_unwatered=1 and the
-    # end-of-day refresh runs on that same step, so it is weeded before it can
-    # ever be watered. Hour 22 is still fine — it can be watered at 23.
+    # Strategic crop targets live in policy.py; this loop just turns the
+    # policy's claim counts into PLANT jobs on the nearest free tiles.
     rest = empties_sorted[bi:]
+    ctx = {
+        "day": day, "hour": hour, "money": money, "n_animals": n_animals,
+        "n_have": n_have, "shed": shed, "seeds": seeds, "farm": farm,
+        "market": obs.get("market"), "available_tiles": len(rest),
+        "unfed_count": len(unfed), "carried_wheat": carried_wheat,
+        "animal_count": animal_count,
+        "carried_animals": {a: sum(inv.get(a, 0) for inv in invs) for a in ANIMALS},
+    }
     plant_counts = {}
-    for crop, target, until in (
-        ("WHEAT", 2 + n_animals, WHEAT_PLANT_UNTIL),
-        ("MELON", MELON_TILES, MELON_PLANT_UNTIL),
-        ("WHEAT", WHEAT_TILES, WHEAT_PLANT_UNTIL),
-    ):
-        want = (max(0, target - n_have[crop] - plant_counts.get(crop, 0))
-                if day <= until and hour < 23 else 0)
-        take = rest[:want]
-        rest = rest[want:]
+    for crop, take_n in POLICY.crop_plan(ctx):
+        take = rest[:take_n]
+        rest = rest[take_n:]
         for pos in take:
             jobs.append({"prio": 3, "pos": pos, "act": ["PLANT", crop], "need": "seed"})
         plant_counts[crop] = plant_counts.get(crop, 0) + len(take)
@@ -288,50 +279,7 @@ def agent(obs):
             acts[ui] = ["PASS"]
 
     # ---------- market ----------
-    orders = []
-    wheat_buffer = 0 if day >= LAST_DAY else int(n_animals * WHEAT_BUFFER_MULT)
-    surplus = shed.get("WHEAT", 0) - wheat_buffer
-    if surplus > 0:
-        orders.append(["SELL", "WHEAT", surplus])
-    for item in SELLABLE:
-        have = shed.get(item, 0)
-        if have > 0:
-            orders.append(["SELL", item, have])
-
-    budget = money - 50
-    # hire — ramp with the workload rather than paying for idle hands on day 0
-    want_hands = next((n for d, n in reversed(HAND_RAMP) if day >= d), 0)
-    if hour <= 2 and day <= LAST_DAY:
-        cur = len(farm.get("hands", []))
-        for _ in range(min(HIRES_PER_TURN, want_hands - cur)):
-            orders.append(["HIRE"])
-    n_quad = len(farm.get("unlocked_quadrants", ["NW"]))
-    if n_quad < LAND_QUADRANTS and day >= LAND_DAY:
-        cost = [1000, 2000, 4000][n_quad - 1]
-        if budget >= cost:
-            orders.append(["BUY_LAND"])
-            budget -= cost
-    # feed shortfall
-    need_feed = len(unfed) - (shed.get("WHEAT", 0) + carried_wheat)
-    if need_feed > 0 and day <= LAST_DAY - 1 and budget > 0:
-        n = min(need_feed + 4, max(1, int(budget // 60)))
-        orders.append(["BUY_PRODUCT", "WHEAT", n])
-        budget -= n * 45
-    # seeds
-    for crop, njobs in plant_counts.items():
-        want = njobs - seeds.get(crop, 0)
-        cost = CROPS[crop]["seed"]
-        if want > 0 and budget >= cost:
-            n = min(want, int(budget // cost))
-            orders.append(["BUY_SEED", crop, n])
-            budget -= n * cost
-    # animals: buy while under target, but always leave ~2 days of feed money —
-    # a starved herd escapes and voids care bonuses (worse than a smaller herd)
-    feed_reserve = 40 * (n_animals + 1)
-    for a, spec in ANIMALS.items():
-        total = animal_count[a] + shed.get(a, 0) + sum(inv.get(a, 0) for inv in invs)
-        if total < TARGETS[a] and budget >= spec["cost"] + feed_reserve:
-            orders.append(["BUY_ANIMAL", a, 1])
-            budget -= spec["cost"]
+    ctx["plant_counts"] = plant_counts
+    orders = POLICY.market_orders(ctx)
 
     return {"farmer": acts[0], "hands": acts[1:], "market": orders[:10]}

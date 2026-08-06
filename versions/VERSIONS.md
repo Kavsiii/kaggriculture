@@ -9,7 +9,75 @@ head-to-head duels in both seat orders before believing it.
 
 ---
 
-## v8 — 2026-08-06 (current) — melon harvest at the real cap
+## Infra note — 2026-08-06: fastsim equivalence gate passed
+
+`fastsim.run_episode` (full-episode fast simulator, `fastsim.py`) now
+reproduces the reference engine's final banks exactly on 20/20 held-out seeds
+(`test_equivalence.py`, seeds 11-30, same agent both sides). This is the gate
+that must pass before fastsim is allowed to inform any tuning/training
+decision.
+
+**Speedup measured (seed 1, `main.py` agent both sides, 3 runs):**
+engine ~1.95-2.00s vs fastsim ~0.49-0.51s → **~3.9-4.0x**. Clears the plan's
+~3x decision threshold, so fastsim work continues rather than falling back to
+multiprocessing the reference engine.
+
+**`rollout.duel` throughput:** 631.6 games/minute (20 games in 1.9s, 10 workers, seeds 11–20).
+
+---
+
+## v9 — 2026-08-06 (current) — behaviour-neutral policy refactor
+
+**Zero behaviour change, by construction and by test.** v8's two strategic
+decision sites — the crop-planting target loop and the entire market-order
+block (sells, hires, land, feed shortfall, seeds, animal purchases) — moved
+behind `policy.HeuristicPolicy` (`policy.py`), leaving mechanically-forced
+job construction and unit assignment (R1/R2 routing) untouched in `main.py`.
+`main.py` now builds a `ctx` dict per turn and calls `POLICY.crop_plan(ctx)` /
+`POLICY.market_orders(ctx)`; the executor still turns `crop_plan`'s
+`[(crop, count), ...]` into PLANT jobs against the actual free-tile list, so
+tile-scarcity capping (e.g. day-0 NW quadrant, only ~10 tiles free after
+pasture reservation) is preserved exactly.
+
+**Evidence of equivalence** (`test_policy.py`,
+`test_refactored_agent_matches_archived_v8_exactly`): the refactored
+`main.py` and the archived `versions/main_v8.py` produce **byte-identical
+action streams and equal final rewards** across 5 seeds (11–15) against
+`starter`, loaded exactly as Kaggle loads them (`importlib` from file path).
+Confirmed separately with the file-path smoke test (`kaggle_environments`
+loading `main.py` off disk, `debug=True`): seed 7 gives `[('DONE', 148127.0),
+('DONE', 3487.0)]` for both the refactored agent and archived v8 — identical.
+Full suite: 91/91 passing (85 pre-existing + 6 new in `test_policy.py`).
+
+This is purely a structural move: every constant that fed the two extracted
+decisions kept its exact value, now as `HeuristicPolicy` constructor defaults
+(`melon_tiles=28`, `wheat_tiles=30`, `wheat_plant_until=24`,
+`melon_plant_until=19`, `targets={"COW":8,"SHEEP":6}`, `hand_ramp=((0,4),
+(6,6),(9,12))`, `hires_per_turn=4`, `wheat_buffer_mult=1.5`, `last_day=29`,
+`land_quadrants=3`, `land_day=3`, `sellable=("FERTILIZER","WOOL","MILK",
+"MELON")`, seed/animal costs mirroring `CROPS`/`ANIMALS`). `main.py` keeps
+its own copies of `TARGETS`, `FEED_CARRY`, `LAST_DAY`, `CROPS`, `ANIMALS`
+because the untouched executor still reads them directly (pasture-count math,
+watering/harvest windows, feed pickups, final-day haul).
+
+**Packaging note:** a Kaggle submission is now two files — `main.py` still
+has the required `agent(obs)` entry point and no import-time side effects,
+but it imports `policy.py`, so the submission tarball must include both at
+the archive root.
+
+**Infra deliverables from this phase** (Tasks 1–6, prerequisite work for the
+Phase 2 self-play plan, not part of this refactor's behaviour claim):
+`fastsim.run_episode` reproduces the reference engine's final banks exactly
+on 20/20 held-out seeds and runs **~3.9–4.0x faster** (seed 1, `main.py`
+agent both sides: engine ~1.95–2.00s vs fastsim ~0.49–0.51s).
+`rollout.duel` (parallel `ProcessPoolExecutor` runner) throughput: **631.6
+games/minute** (20 games in 1.9s, 10 workers, seeds 11–20).
+
+**Archive note (final-review fix wave):** pinned at commit `a3b277f`; archived
+with `versions/policy_v9.py` (`main_v9.py` imports it under that name, not the
+live `policy.py`, so this archive stays frozen).
+
+## v8 — 2026-08-06 — melon harvest at the real cap
 
 **Beats v7 20–0 on holdout ($99,221 vs $83,993, +18%).** 0 exceptions/10 seeds,
 44.7 ms worst turn.
