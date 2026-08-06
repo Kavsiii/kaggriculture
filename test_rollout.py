@@ -44,3 +44,25 @@ def test_duel_attributes_wins_to_the_correct_side():
     assert res["games"] == 4
     assert res["wins_a"] == 4 and res["wins_b"] == 0
     assert res["mean_a"] > res["mean_b"]
+
+
+def test_duel_seat_split_sums_to_aggregate():
+    """Fix round 1: Task 7's ship gate reads wins_a_as_seat0/seat1 and
+    mean_a_as_seat0/seat1 to check whether a checkpoint degrades in seat 1
+    -- the seat-split counts must be a genuine partition of the aggregate,
+    not a separately-computed (and possibly inconsistent) number."""
+    import os, tempfile, textwrap
+    passbot = os.path.join(tempfile.gettempdir(), "passbot_rollout_seatsplit_test.py")
+    with open(passbot, "w") as f:
+        f.write(textwrap.dedent('''
+            def agent(obs):
+                return {"farmer": ["PASS"], "hands": [], "market": []}
+        '''))
+    res = rollout.duel("main.py", passbot, seeds=[11, 12, 13], workers=2)
+    assert res["wins_a_as_seat0"] + res["wins_a_as_seat1"] == res["wins_a"]
+    assert res["wins_b_as_seat0"] + res["wins_b_as_seat1"] == res["wins_b"]
+    # A real agent beats PASS-only from either seat.
+    assert res["wins_a_as_seat0"] == len([11, 12, 13])
+    assert res["wins_a_as_seat1"] == len([11, 12, 13])
+    assert res["mean_a_as_seat0"] > res["mean_b_as_seat1"]
+    assert res["mean_a_as_seat1"] > res["mean_b_as_seat0"]

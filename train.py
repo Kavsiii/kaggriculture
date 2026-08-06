@@ -31,6 +31,22 @@ only model weights) and continues iteration numbering from there.
 Checkpoints already on disk are never overwritten; use a fresh --out-dir
 to start an unrelated run.
 
+RNG determinism across resumes: each iteration draws its episode seeds and
+opponent choice from `_iter_rng(args.seed, it)` -- a FRESH np.random.Generator
+seeded from `(args.seed, it)`, not a single mutable stream carried across
+iterations. This is deliberate: an earlier version reseeded one stream
+from --seed at process start and pulled from it iteration after iteration,
+so a resumed run (a new process, restarting that stream from --seed) replayed
+the exact draw sequence from iteration 1 -- a resumed run's "new" episodes
+were largely duplicates of episodes already trained on (measured: 12/16
+post-resume seeds collided with pre-resume seeds in a fix-round-1 repro).
+Per-iteration derivation makes iteration `it`'s draws depend only on
+(args.seed, it), so a fresh run and a resumed run produce IDENTICAL draws
+for any iteration number they share, and DISJOINT draws across iterations
+(overwhelmingly likely, different SeedSequence entropy) -- see
+test_train.py's test_resumed_run_does_not_repeat_episode_seeds, which
+fails against the old single-stream form and passes against this one.
+
 SEAT BIAS (carried forward from Task 4's review, not fixed here): fastsim's
 weed spawns for both players are drawn from ONE shared RNG stream walked in
 player order (fastsim.py:650-758), so how many draws seat 0 consumes
@@ -40,13 +56,21 @@ THIS TRAINING LOOP ONLY EVER TRAINS THE LEARNER FROM SEAT 0. Each log line
 records learner_seat=0 to make this explicit and greppable rather than
 tribal knowledge. This is a real, unaddressed risk: a policy tuned purely
 from seat 0 could quietly degrade when it plays seat 1. Task 7's ship gate
-MUST verify this does not happen -- rollout.duel already runs both seat
-orders per seed, so the gate's duel call covers the check, but that
-requires deliberately reading the gate's per-seat breakdown, not just its
-aggregate win rate.
+MUST verify this does not happen: rollout.duel's return dict includes a
+seat-split breakdown built exactly for this -- wins_a_as_seat0 /
+wins_a_as_seat1 and mean_a_as_seat0 / mean_a_as_seat1 -- for whichever path
+is passed as agent_a (a trained checkpoint, at the gate). Comparing those
+two numbers against each other, not just reading the seat-blind aggregate
+(mean_a/wins_a), is what actually answers "does this policy degrade in
+seat 1".
 
 Log schema (one JSON object per line in train_log.jsonl):
   iteration            -- int, 1-based, monotonic even across resumed runs
+  seed                 -- int, --seed this run was invoked with (the base
+                           for _iter_rng(seed, iteration) -- lets an auditor
+                           recompute this iteration's exact draws)
+  episode_seeds         -- list[int], the fastsim seeds collector.collect
+                           used this iteration (len == n_episodes)
   mean_episode_return   -- float, mean of collector.collect's
                            episode_returns for this iteration's batch
   n_episodes            -- int, episodes actually collected this iteration
@@ -58,7 +82,8 @@ Log schema (one JSON object per line in train_log.jsonl):
   learner_seat          -- always 0 (see SEAT BIAS above)
   duel_vs_v9            -- null except every 10th iteration, then
                            rollout.duel's result dict (games/wins_a/wins_b/
-                           mean_a/mean_b) for ckpt_NNN.npz (a) vs
+                           mean_a/mean_b plus the seat-split fields
+                           described above) for ckpt_NNN.npz (a) vs
                            --opponent-pool's base agent (b), seeds 101-110,
                            both seat orders
 
@@ -99,6 +124,16 @@ def _find_checkpoints(ckpt_dir):
     return sorted(paths, key=lambda p: int(CKPT_RE.search(p).group(1)))
 
 
+def _iter_rng(base_seed, it):
+    """Deterministic per-iteration RNG, independent of run history: a
+    FRESH np.random.Generator seeded from the (base_seed, it) pair. Used
+    for both this iteration's opponent draw and its episode seeds, so a
+    resumed process re-derives iteration `it`'s draws identically instead
+    of replaying a single stream from its start (see module docstring's
+    "RNG determinism across resumes")."""
+    return np.random.default_rng((base_seed, it))
+
+
 def _draw_training_seeds(rng, n):
     """Episode seeds for training collection: drawn well clear of the
     burned tuning seeds (1-30), the Task 7 ship-gate holdout (31-50), and
@@ -126,7 +161,7 @@ def _load_arrays_into_model(model, arrays):
         model.fc3.bias.copy_(torch.from_numpy(arrays["b3"]))
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Phase 2 self-play PPO training loop.")
     parser.add_argument("--iters", type=int, default=200,
                          help="Number of training iterations to run this invocation (added on top of any resumed iteration count).")
@@ -140,14 +175,14 @@ def main():
                               "opponent for the periodic duel.")
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0,
-                         help="RNG seed for drawing episode seeds and sampling opponents (reproducibility).")
-    args = parser.parse_args()
+                         help="Base seed for _iter_rng(seed, iteration) -- the "
+                              "per-iteration episode-seed/opponent-sampling draws "
+                              "(reproducibility; see module docstring).")
+    args = parser.parse_args(argv)
 
     ckpt_dir = os.path.join(args.out_dir, "checkpoints")
     log_path = os.path.join(args.out_dir, "train_log.jsonl")
     os.makedirs(ckpt_dir, exist_ok=True)
-
-    rng = np.random.default_rng(args.seed)
 
     model = ppo.ActorCritic(features.FEATURE_DIM, policy_learned.KNOBS)
     optimizer = torch.optim.Adam(model.parameters(), lr=3e-4)
@@ -171,10 +206,11 @@ def main():
             # batch's behavior policy.
             ppo.export_npz(model, tmp_weights_path)
 
+            iter_rng = _iter_rng(args.seed, it)
             pool = build_opponent_pool(args.opponent_pool, _find_checkpoints(ckpt_dir))
-            opponent_path = pool[int(rng.integers(len(pool)))]
+            opponent_path = pool[int(iter_rng.integers(len(pool)))]
 
-            seeds = _draw_training_seeds(rng, args.episodes_per_iter)
+            seeds = _draw_training_seeds(iter_rng, args.episodes_per_iter)
             batch = collector.collect(tmp_weights_path, opponent_path, seeds, workers=args.workers)
 
             n_episodes = len(batch["episode_returns"])
@@ -193,6 +229,8 @@ def main():
 
             log_entry = {
                 "iteration": it,
+                "seed": args.seed,
+                "episode_seeds": seeds,
                 "mean_episode_return": mean_return,
                 "n_episodes": n_episodes,
                 "losses": losses,
