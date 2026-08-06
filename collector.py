@@ -35,14 +35,36 @@ _OPP_CACHE = {}
 
 
 def _load_opponent(path):
-    """Per-process cache of the fixed opponent's agent module, keyed by
-    path. Safe to cache: the opponent is a plain module with a static
-    `agent(obs)` function, not a weight array that changes between jobs."""
+    """Per-process cache of the fixed opponent's `agent(obs)` callable, keyed
+    by path. Safe to cache: whichever form the opponent is, it is fixed for
+    the lifetime of one collect() call -- unlike the learner's weights (see
+    _collect_one's docstring), nothing here ever needs to be re-read fresh.
+
+    Two supported forms, dispatched on file extension:
+      .py  -- an agent module (e.g. versions/main_v9.py, or main.py itself),
+              loaded via importlib and exposing a module-level `agent(obs)`.
+      .npz -- a saved policy_learned weight checkpoint (e.g. Task 6's
+              checkpoints/ckpt_NNN.npz), loaded via
+              policy_learned.make_agent(path) into a callable agent(obs).
+    Anything else raises ValueError naming the path and the two supported
+    forms -- a loud, actionable error beats an AttributeError from deep
+    inside importlib.util (spec_from_file_location silently returns None
+    for a path importlib doesn't recognize as loadable, and the immediate
+    next line's .loader attribute access on that None is what actually
+    crashes -- opaque unless you already know this function's internals)."""
     if path not in _OPP_CACHE:
-        spec = importlib.util.spec_from_file_location(f"collector_opp_{abs(hash(path))}", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _OPP_CACHE[path] = mod
+        if path.endswith(".py"):
+            spec = importlib.util.spec_from_file_location(f"collector_opp_{abs(hash(path))}", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _OPP_CACHE[path] = mod.agent
+        elif path.endswith(".npz"):
+            _OPP_CACHE[path] = policy_learned.make_agent(path)
+        else:
+            raise ValueError(
+                f"opponent_path {path!r}: unsupported extension -- expected "
+                f"an agent module (.py, e.g. versions/main_v9.py) or a "
+                f"policy_learned weight checkpoint (.npz)")
     return _OPP_CACHE[path]
 
 
@@ -57,7 +79,7 @@ def _collect_one(args):
 
     agent = policy_learned.make_agent(weights_path)
     agent.policy.start_recording(np.random.default_rng(seed))
-    opp = _load_opponent(opponent_path).agent
+    opp = _load_opponent(opponent_path)
 
     bank_mine, bank_opp = fastsim.run_episode(agent, opp, seed)
 

@@ -122,3 +122,36 @@ def test_collection_seeds_are_above_100():
                 seeds_seen.append(last.value)
     assert seeds_seen, "expected to find seed literals in this test file"
     assert all(s >= 100 for s in seeds_seen), seeds_seen
+
+
+def test_collect_accepts_npz_checkpoint_as_opponent():
+    """Task 6's opponent pool is {v9, last 3 checkpoints}; checkpoints are
+    .npz weight files, not .py agent modules. Passing one as opponent_path
+    must work end to end, not crash deep inside importlib
+    (spec_from_file_location returns None for a non-.py path, and calling
+    .loader on None raises an opaque AttributeError)."""
+    rng = np.random.default_rng(0)
+    arrays = policy_learned.random_weights(rng, scale=0.3)
+    fd, ckpt_path = tempfile.mkstemp(suffix=".npz")
+    os.close(fd)
+    policy_learned.save_weights(ckpt_path, arrays)
+    try:
+        res = collector.collect(weights_path=None, opponent_path=ckpt_path,
+                                 seeds=[109, 110], workers=2)
+        T = res["obs"].shape[0]
+        assert T >= 2 * 25
+        assert res["actions"].shape == (T, 7)
+        assert res["logprobs"].shape == (T,)
+        assert res["rewards"].shape == (T,)
+        assert res["dones"].sum() == len(res["episode_returns"]) == 2
+    finally:
+        os.remove(ckpt_path)
+
+
+def test_load_opponent_rejects_unsupported_extension_with_value_error():
+    """An opponent_path that is neither .py nor .npz must raise a clear
+    ValueError naming the path and the two supported forms -- not whatever
+    opaque exception importlib or np.load would raise on its own."""
+    import pytest
+    with pytest.raises(ValueError, match=r"\.py.*\.npz|\.npz.*\.py"):
+        collector._load_opponent("/tmp/not_a_real_opponent.txt")
