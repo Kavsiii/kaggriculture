@@ -382,6 +382,62 @@ also already optimal: `wheat_plant_until` ∈ {10, 14, 18} and
 0% wasted market orders (field 16.9%), 0 hour-23 plantings, shed peaks at
 97/100 and never caps.
 
+### ⚠️ v11 loses to the field. Never rank a version against our own lineage.
+
+Built a **field-proxy** opponent — `HeuristicPolicy` with the field's
+*measured standing tiles* (strawberry 40, melon 11, wheat 31, cows 8, sheep
+6, 3 quadrants, land day 7) — and duelled our whole lineage against it,
+both seats:
+
+| Agent | vs field-proxy (holdout 31–50) | vs field-proxy (dev 261–300) |
+|---|---|---|
+| v8 | 0.0% | 0.0% |
+| v10 | 0.0% | 0.0% |
+| **v11** | **5.0%** | **2.5%** |
+| **v12** | **85.0%** | **85.0%** |
+
+**v11 beat v10 on 100% of holdout games and still loses to the field.** Our
+whole ranking ladder was measuring the wrong thing. The proxy is if anything
+*optimistic* about us: it runs in our executor, and the field's real
+productive-action share (38.9%) beats ours (33.9%).
+
+**Add a field-proxy duel to every future gate.** Beating the previous
+version is necessary and nowhere near sufficient.
+
+## Current: v12 — CMA-ES over the knob space (2026-08-07)
+
+```
+strawberry 46, melon 12, wheat 25, cows 8, sheep 8,
+3 quadrants, hires_per_turn 6, wheat_buffer_mult 1.5
+```
+
+Found by `tune_cmaes.py` (sep-CMA-ES, 8 knobs, fitness = both-seat duel vs
+v11 on dev seeds 201–240), selected on dev seeds only.
+
+| Comparison | Result |
+|---|---|
+| vs v11, unseen dev 261–300 | **100%** |
+| vs v11, untouched holdout 31–50 | **100%** (40/40), $119,058 vs $109,303 |
+| vs field-proxy | **85%** on both dev and holdout |
+| Seat split (holdout) | 0.9% |
+| Bundle via real Kaggle loader | clean, zero ERROR statuses |
+
+**Do not judge v12 by self-play.** Its mirror-match median is *lower* than
+v11's ($106,710 vs $112,635) even though it beats v11 100% head-to-head —
+an aggressive strategy crashes prices against a copy of itself. This is the
+same trap NOTES already records for v8 vs v7 ($145.3k vs $157.0k solo while
+winning 20–0). Self-play bank is a mirror statistic; the leaderboard pairs
+you against *other* agents.
+
+**Selection protocol note:** v12 was chosen on fitness seeds 201–240 plus
+unseen dev 261–300; holdout 31–50 was confirmatory only and must not be
+iterated against.
+
+**Open, and now the top priority:** the CMA-ES run that produced v12 used
+**v11 as its fitness opponent** — an agent we now know loses to the field.
+Re-run the search with the **field-proxy as the fitness opponent**. Also
+still open: the 17.7%-vs-5.1% PASS gap, which is an executor change.
+
 **The field is strong but sloppy — two exploitable leaks.**
 1. **16.9% of its market orders commit nothing** (14,359 of 85,120). The
    engine fills orders unit-by-unit and abandons one at the first unit that

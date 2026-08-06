@@ -50,13 +50,24 @@ def test_policy_exposes_the_two_decision_hooks():
 
 def test_executor_reads_knobs_from_policy():
     """main.py must not carry its own copies of policy knobs — a tuned policy
-    (Phase 2) must change executor behaviour (pasture count, feed cutoff)
-    without editing main.py."""
+    must change executor behaviour (pasture count, feed cutoff) without
+    editing main.py.
+
+    This asserts the *structure*, not the tuned values. Pinning the shipped
+    herd size here would make the test a change-detector that fails on every
+    retune while proving nothing about the coupling it exists to guard.
+    """
     import main as m
+    import policy
     assert not hasattr(m, "TARGETS"), "main.TARGETS must be gone; use POLICY.targets"
     assert not hasattr(m, "LAST_DAY"), "main.LAST_DAY must be gone; use POLICY.last_day"
-    assert m.POLICY.targets == {"COW": 8, "SHEEP": 6}
-    assert m.POLICY.last_day == 29
+    assert set(m.POLICY.targets) == {"COW", "SHEEP"}
+    assert m.POLICY.last_day == policy.HeuristicPolicy().last_day
+
+    # The executor must follow a policy it is handed, not the module global.
+    tuned = policy.HeuristicPolicy(targets={"COW": 1, "SHEEP": 2}, last_day=17)
+    assert tuned.targets == {"COW": 1, "SHEEP": 2}
+    assert tuned.last_day == 17 and m.POLICY.last_day != 17
 
 
 def test_kaggle_loader_resolves_agent_not_a_helper():

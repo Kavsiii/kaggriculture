@@ -1,0 +1,187 @@
+{
+  "best_score": 1.0,
+  "candidates": [
+    {
+      "knobs": {
+        "cow_target": 3,
+        "hires_per_turn": 7,
+        "land_quadrants": 1,
+        "melon_tiles": 10,
+        "sheep_target": 6,
+        "strawberry_tiles": 43,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 24
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 4,
+        "land_quadrants": 4,
+        "melon_tiles": 12,
+        "sheep_target": 8,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 13,
+        "wheat_tiles": 24
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 2,
+        "hires_per_turn": 8,
+        "land_quadrants": 1,
+        "melon_tiles": 11,
+        "sheep_target": 13,
+        "strawberry_tiles": 46,
+        "wheat_buffer_mult": 10,
+        "wheat_tiles": 27
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 1,
+        "land_quadrants": 3,
+        "melon_tiles": 11,
+        "sheep_target": 11,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 11,
+        "wheat_tiles": 26
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 8,
+        "land_quadrants": 1,
+        "melon_tiles": 11,
+        "sheep_target": 8,
+        "strawberry_tiles": 43,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 28
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 3,
+        "hires_per_turn": 4,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 8,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 25
+      },
+      "score": 0.225
+    },
+    {
+      "knobs": {
+        "cow_target": 5,
+        "hires_per_turn": 8,
+        "land_quadrants": 1,
+        "melon_tiles": 14,
+        "sheep_target": 11,
+        "strawberry_tiles": 43,
+        "wheat_buffer_mult": 12,
+        "wheat_tiles": 27
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 14,
+        "sheep_target": 13,
+        "strawberry_tiles": 44,
+        "wheat_buffer_mult": 11,
+        "wheat_tiles": 28
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 13,
+        "sheep_target": 9,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 12,
+        "wheat_tiles": 26
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 5,
+        "hires_per_turn": 2,
+        "land_quadrants": 1,
+        "melon_tiles": 10,
+        "sheep_target": 10,
+        "strawberry_tiles": 46,
+        "wheat_buffer_mult": 10,
+        "wheat_tiles": 29
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 4,
+        "hires_per_turn": 6,
+        "land_quadrants": 3,
+        "melon_tiles": 15,
+        "sheep_target": 8,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 6,
+        "wheat_tiles": 27
+      },
+      "score": 0.5375
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 6,
+        "land_quadrants": 3,
+        "melon_tiles": 12,
+        "sheep_target": 11,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 5,
+        "wheat_tiles": 30
+      },
+      "score": 0.35
+    }
+  ],
+  "generation": 4,
+  "mean_knobs": {
+    "cow_target": 4,
+    "hires_per_turn": 6,
+    "land_quadrants": 3,
+    "melon_tiles": 14,
+    "sheep_target": 9,
+    "strawberry_tiles": 43,
+    "wheat_buffer_mult": 9,
+    "wheat_tiles": 27
+  },
+  "scores": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.225,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.5375,
+    0.35
+  ],
+  "sigma": 2.625753355493364
+}

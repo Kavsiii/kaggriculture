@@ -1,0 +1,9 @@
+{"best_score": 0.8875, "generation": 0, "mean_knobs": {"cow_target": 9, "hires_per_turn": 6, "land_quadrants": 2, "melon_tiles": 12, "sheep_target": 6, "strawberry_tiles": 41, "wheat_buffer_mult": 13, "wheat_tiles": 30}, "sigma": 2.679}
+{"best_score": 0.8875, "generation": 1, "mean_knobs": {"cow_target": 6, "hires_per_turn": 7, "land_quadrants": 3, "melon_tiles": 13, "sheep_target": 7, "strawberry_tiles": 41, "wheat_buffer_mult": 13, "wheat_tiles": 30}, "sigma": 2.54}
+{"best_score": 0.8875, "generation": 2, "mean_knobs": {"cow_target": 5, "hires_per_turn": 6, "land_quadrants": 4, "melon_tiles": 13, "sheep_target": 8, "strawberry_tiles": 43, "wheat_buffer_mult": 13, "wheat_tiles": 27}, "sigma": 2.555}
+{"best_score": 1.0, "generation": 3, "mean_knobs": {"cow_target": 6, "hires_per_turn": 7, "land_quadrants": 4, "melon_tiles": 12, "sheep_target": 8, "strawberry_tiles": 44, "wheat_buffer_mult": 12, "wheat_tiles": 26}, "sigma": 2.552}
+{"best_score": 1.0, "generation": 4, "mean_knobs": {"cow_target": 4, "hires_per_turn": 6, "land_quadrants": 3, "melon_tiles": 14, "sheep_target": 9, "strawberry_tiles": 43, "wheat_buffer_mult": 9, "wheat_tiles": 27}, "sigma": 2.626}
+{"best_score": 1.0, "generation": 5, "mean_knobs": {"cow_target": 6, "hires_per_turn": 7, "land_quadrants": 3, "melon_tiles": 13, "sheep_target": 10, "strawberry_tiles": 44, "wheat_buffer_mult": 10, "wheat_tiles": 27}, "sigma": 2.439}
+{"best_score": 1.0, "generation": 6, "mean_knobs": {"cow_target": 6, "hires_per_turn": 8, "land_quadrants": 3, "melon_tiles": 12, "sheep_target": 8, "strawberry_tiles": 44, "wheat_buffer_mult": 9, "wheat_tiles": 26}, "sigma": 2.234}
+/opt/anaconda3/lib/python3.13/multiprocessing/resource_tracker.py:324: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown: {'/mp-99znrpqa', '/mp-ib66fnwp', '/mp-yy6hcmvd', '/mp-ijxddkup', '/mp-rvmxode8'}
+  warnings.warn(

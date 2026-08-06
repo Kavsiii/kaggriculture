@@ -63,13 +63,28 @@ def _build_policy():
                 return policy_learned.LearnedPolicy(w)
             except Exception:
                 break
-    # v11: strawberry 40 / melon 12. Measured against v10
-    # (versions/weights_v10.npz) over both seat orders: 100% on dev seeds
-    # 261-300, and 100% (40/40) on the untouched ship-gate holdout 31-50,
-    # mean $103,694 vs $92,384, seat split 1.3%. HeuristicPolicy's own
-    # defaults stay at v8 so test_policy.py can keep proving the policy
-    # refactor reproduces v8 byte-for-byte.
-    return policy.HeuristicPolicy(strawberry_tiles=40, melon_tiles=12)
+    # v12, found by CMA-ES (runs/cmaes_v2) and selected on dev seeds only.
+    #
+    # Beats v11 100% on unseen dev 261-300 and 100% (40/40) on the untouched
+    # holdout 31-50 ($119,058 vs $109,303, seat split 0.9%). More
+    # importantly it is the first agent in this lineage to beat the FIELD:
+    # 85% against a field-proxy built from the replays' measured standing
+    # tiles, on both dev 261-300 and holdout 31-50. v11 scores 5%/2.5%
+    # against that same opponent, and v8/v10 score 0% -- beating our own
+    # lineage proved almost nothing.
+    #
+    # Do not judge this config by self-play: its mirror-match median is
+    # LOWER than v11's ($106,710 vs $112,635) because an aggressive
+    # strategy crashes prices against a copy of itself. NOTES records the
+    # same trap for v8 vs v7.
+    #
+    # HeuristicPolicy's own constructor defaults stay at v8 so
+    # test_policy.py keeps proving the refactor reproduces v8 byte-for-byte.
+    return policy.HeuristicPolicy(
+        strawberry_tiles=46, melon_tiles=12, wheat_tiles=25,
+        targets={"COW": 8, "SHEEP": 8}, land_quadrants=3,
+        hires_per_turn=6, wheat_buffer_mult=1.5,
+    )
 
 
 POLICY = _build_policy()

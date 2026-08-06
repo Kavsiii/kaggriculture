@@ -1,0 +1,187 @@
+{
+  "best_score": 1.0,
+  "candidates": [
+    {
+      "knobs": {
+        "cow_target": 2,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 11,
+        "sheep_target": 4,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 11,
+        "wheat_tiles": 29
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 1,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 12,
+        "sheep_target": 10,
+        "strawberry_tiles": 34,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 28
+      },
+      "score": 0.0625
+    },
+    {
+      "knobs": {
+        "cow_target": 4,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 13,
+        "sheep_target": 6,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 12,
+        "wheat_tiles": 27
+      },
+      "score": 0.05
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 5,
+        "land_quadrants": 2,
+        "melon_tiles": 16,
+        "sheep_target": 8,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 11,
+        "wheat_tiles": 25
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 2,
+        "hires_per_turn": 5,
+        "land_quadrants": 4,
+        "melon_tiles": 14,
+        "sheep_target": 8,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 26
+      },
+      "score": 0.1125
+    },
+    {
+      "knobs": {
+        "cow_target": 5,
+        "hires_per_turn": 5,
+        "land_quadrants": 4,
+        "melon_tiles": 13,
+        "sheep_target": 4,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 27
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 1,
+        "melon_tiles": 14,
+        "sheep_target": 3,
+        "strawberry_tiles": 44,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 25
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 4,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 12,
+        "sheep_target": 8,
+        "strawberry_tiles": 46,
+        "wheat_buffer_mult": 9,
+        "wheat_tiles": 24
+      },
+      "score": 0.5625
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 3,
+        "melon_tiles": 12,
+        "sheep_target": 8,
+        "strawberry_tiles": 46,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 25
+      },
+      "score": 1.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 3,
+        "land_quadrants": 2,
+        "melon_tiles": 9,
+        "sheep_target": 7,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 13,
+        "wheat_tiles": 32
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 11,
+        "sheep_target": 7,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 10,
+        "wheat_tiles": 29
+      },
+      "score": 0.225
+    },
+    {
+      "knobs": {
+        "cow_target": 5,
+        "hires_per_turn": 2,
+        "land_quadrants": 1,
+        "melon_tiles": 15,
+        "sheep_target": 11,
+        "strawberry_tiles": 44,
+        "wheat_buffer_mult": 11,
+        "wheat_tiles": 29
+      },
+      "score": 0.0
+    }
+  ],
+  "generation": 3,
+  "mean_knobs": {
+    "cow_target": 6,
+    "hires_per_turn": 7,
+    "land_quadrants": 4,
+    "melon_tiles": 12,
+    "sheep_target": 8,
+    "strawberry_tiles": 44,
+    "wheat_buffer_mult": 12,
+    "wheat_tiles": 26
+  },
+  "scores": [
+    0.0,
+    0.0625,
+    0.05,
+    0.0,
+    0.1125,
+    0.0,
+    0.0,
+    0.5625,
+    1.0,
+    0.0,
+    0.225,
+    0.0
+  ],
+  "sigma": 2.552030968161264
+}
