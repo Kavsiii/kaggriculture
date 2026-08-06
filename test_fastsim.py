@@ -265,3 +265,169 @@ def test_water_bonus_window_matches_engine(planted_day, fert_until, start_yield)
     assert p_fast == p_ref, (
         f"WATER planted_day={planted_day} fert_until={fert_until} "
         f"start_yield={start_yield}: private diverged")
+
+
+def test_market_processing_matches_engine_for_concurrent_sells():
+    """Both players selling the same product must interleave one unit at a time,
+    with the price re-quoted from the shared inventory after each pair."""
+    import types
+
+    def build():
+        farms = [ref._new_farm(10, 3000) for _ in range(2)]
+        privates = [ref._new_private() for _ in range(2)]
+        for p in privates:
+            p["shed"].update({"MELON": 30, "WHEAT": 40})
+        market = ref._new_market()
+        return farms, privates, market
+
+    queues = [[["SELL", "MELON", 25], ["BUY_PRODUCT", "WHEAT", 5]],
+              [["SELL", "MELON", 20], ["HIRE"]]]
+
+    # reference path
+    f_ref, p_ref, m_ref = build()
+    state = [types.SimpleNamespace(
+        observation=types.SimpleNamespace(private=p_ref[i], player=i),
+        action={"market": queues[i]}) for i in range(2)]
+    state[0].observation.farms = f_ref
+    state[0].observation.market = m_ref
+    env = types.SimpleNamespace(configuration={
+        "boardSize": 10, "maxMarketOrdersPerTurn": 10,
+        "farmHandCostMult": 1, "shedCapacity": 100})
+    ref._process_market(state, env)
+
+    # fastsim path
+    f_fast, p_fast, m_fast = build()
+    fastsim.process_market(f_fast, p_fast, m_fast, queues)
+
+    for i in range(2):
+        assert f_fast[i]["money"] == f_ref[i]["money"], f"player {i} money"
+        assert p_fast[i]["shed"] == p_ref[i]["shed"], f"player {i} shed"
+        assert len(f_fast[i]["hands"]) == len(f_ref[i]["hands"]), f"player {i} hands"
+    assert m_fast["inventory"] == m_ref["inventory"]
+    assert m_fast["prices"] == m_ref["prices"]
+
+
+def _run_market_both(build, queues, board_size=10, max_orders=10, hire_mult=1,
+                     shed_capacity=100):
+    """Run `queues` through both the engine and fastsim from fresh, identical
+    state. `build()` must return a fresh (farms, privates, market) triple each
+    call (it is invoked twice: once per path)."""
+    import types
+
+    f_ref, p_ref, m_ref = build()
+    state = [types.SimpleNamespace(
+        observation=types.SimpleNamespace(private=p_ref[i], player=i),
+        action={"market": queues[i]}) for i in range(len(queues))]
+    state[0].observation.farms = f_ref
+    state[0].observation.market = m_ref
+    env = types.SimpleNamespace(configuration={
+        "boardSize": board_size, "maxMarketOrdersPerTurn": max_orders,
+        "farmHandCostMult": hire_mult, "shedCapacity": shed_capacity})
+    ref._process_market(state, env)
+
+    f_fast, p_fast, m_fast = build()
+    fastsim.process_market(f_fast, p_fast, m_fast, queues, max_orders=max_orders,
+                           hire_mult=hire_mult, shed_capacity=shed_capacity,
+                           board_size=board_size)
+    return (f_ref, p_ref, m_ref), (f_fast, p_fast, m_fast)
+
+
+def test_buy_product_refused_at_shed_capacity():
+    """BUY_PRODUCT must stop landing units once the shed hits shedCapacity;
+    the refusal aborts the rest of that order rather than skipping one unit.
+    Shed starts at 8/10 capacity, order asks for 5 WHEAT -> only 2 can land."""
+    def build():
+        farms = [ref._new_farm(10, 3000) for _ in range(2)]
+        privates = [ref._new_private() for _ in range(2)]
+        privates[0]["shed"]["WHEAT"] = 8
+        market = ref._new_market()
+        return farms, privates, market
+
+    queues = [[["BUY_PRODUCT", "WHEAT", 5]], []]
+    (f_ref, p_ref, m_ref), (f_fast, p_fast, m_fast) = _run_market_both(
+        build, queues, shed_capacity=10)
+
+    # Prove the refusal path actually fired in the reference run (not vacuous):
+    # only 2 of the 5 requested units should have landed.
+    assert sum(p_ref[0]["shed"].values()) == 10, "fixture must hit shed capacity"
+    assert p_ref[0]["shed"]["WHEAT"] == 10, "fixture must stop short of 5 requested"
+
+    assert f_fast[0]["money"] == f_ref[0]["money"]
+    assert p_fast[0]["shed"] == p_ref[0]["shed"]
+    assert m_fast["inventory"] == m_ref["inventory"]
+
+
+def test_sell_at_price_floor_does_not_add_market_inventory():
+    """A sale priced at the $1 floor must not increase market inventory
+    (only sales above the floor do). TOMATO inventory 10550 prices at exactly
+    $1; selling 3 units there must move money but leave inventory untouched."""
+    floor_inv = 10550
+    assert ref.market_price("TOMATO", floor_inv) == 1, "fixture must sit at floor"
+
+    def build():
+        farms = [ref._new_farm(10, 3000) for _ in range(2)]
+        privates = [ref._new_private() for _ in range(2)]
+        privates[0]["shed"]["TOMATO"] = 5
+        market = ref._new_market()
+        market["inventory"]["TOMATO"] = floor_inv
+        return farms, privates, market
+
+    queues = [[["SELL", "TOMATO", 3]], []]
+    (f_ref, p_ref, m_ref), (f_fast, p_fast, m_fast) = _run_market_both(build, queues)
+
+    # Prove the floor path actually fired: money moved (sale happened) but
+    # inventory did not (floor-price sales are excluded from supply).
+    assert f_ref[0]["money"] == 3000 + 3, "fixture must actually sell at floor"
+    assert m_ref["inventory"]["TOMATO"] == floor_inv, "fixture must not grow inventory"
+
+    assert f_fast[0]["money"] == f_ref[0]["money"]
+    assert p_fast[0]["shed"] == p_ref[0]["shed"]
+    assert m_fast["inventory"] == m_ref["inventory"]
+
+
+def test_buy_seed_refused_when_out_of_money():
+    """BUY_SEED must stop once money runs out. Money=25, WHEAT seed=10,
+    order asks for 5 -> only 2 can be bought (20 spent), the 3rd is refused
+    with 5 left (< 10 needed)."""
+    def build():
+        farms = [ref._new_farm(10, 3000) for _ in range(2)]
+        farms[0]["money"] = 25.0
+        privates = [ref._new_private() for _ in range(2)]
+        market = ref._new_market()
+        return farms, privates, market
+
+    queues = [[["BUY_SEED", "WHEAT", 5]], []]
+    (f_ref, p_ref, m_ref), (f_fast, p_fast, m_fast) = _run_market_both(build, queues)
+
+    # Prove the insufficient-funds path actually fired: only 2 of 5 bought.
+    assert f_ref[0]["money"] == 5.0, "fixture must run out of money mid-order"
+    assert p_ref[0]["seeds"]["WHEAT"] == 2, "fixture must stop short of 5 requested"
+
+    assert f_fast[0]["money"] == f_ref[0]["money"]
+    assert p_fast[0]["seeds"] == p_ref[0]["seeds"]
+
+
+def test_hire_cost_follows_fibonacci_progression():
+    """The n-th hire this turn costs hire_mult * fib(n_already_today), fib
+    starting 1,1,2,3,5. Three HIRE orders at mult=100 with money=350: hire 1
+    costs 100 (fib(0)=1), hire 2 costs 100 (fib(1)=1) leaving 150, hire 3
+    would cost 200 (fib(2)=2) and must be refused."""
+    def build():
+        farms = [ref._new_farm(10, 3000) for _ in range(2)]
+        farms[0]["money"] = 350.0
+        privates = [ref._new_private() for _ in range(2)]
+        market = ref._new_market()
+        return farms, privates, market
+
+    queues = [[["HIRE"], ["HIRE"], ["HIRE"]], []]
+    (f_ref, p_ref, m_ref), (f_fast, p_fast, m_fast) = _run_market_both(
+        build, queues, hire_mult=100)
+
+    # Prove the fibonacci progression (not a flat or linear cost) actually
+    # fired: exactly 2 hires succeed, leaving $150 (100 + 100 spent).
+    assert f_ref[0]["hires_today"] == 2, "fixture must exercise partial hiring"
+    assert f_ref[0]["money"] == 150.0, "fixture must reflect fib(0)+fib(1) cost"
+
+    assert f_fast[0]["money"] == f_ref[0]["money"]
+    assert f_fast[0]["hires_today"] == f_ref[0]["hires_today"]
+    assert len(f_fast[0]["hands"]) == len(f_ref[0]["hands"])

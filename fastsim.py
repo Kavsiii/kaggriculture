@@ -397,3 +397,213 @@ def price(item, inv):
         amp = at * base / _shape(af, T)
         p = base - amp * _shape(af, inv - I0)
     return max(PRICE_FLOOR, int(round(p)))
+
+
+PRODUCTS = ["WHEAT", "CARROT", "TOMATO", "STRAWBERRY", "MELON",
+            "EGG", "MILK", "WOOL", "FERTILIZER"]
+
+# NW is always unlocked; players unlock the rest in this order.
+LAND_ORDER = ["NE", "SW", "SE"]
+LAND_PRICES = [1000, 2000, 4000]
+
+
+def _quadrant_of(x, y, board_size):
+    half = board_size // 2
+    return ("N" if y < half else "S") + ("W" if x < half else "E")
+
+
+def _fib(n):
+    """Indexed so _fib(0)=1, _fib(1)=1, _fib(2)=2, _fib(3)=3, _fib(4)=5..."""
+    a, b = 1, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+
+def _hire_cost(n_already_today, mult=1):
+    return mult * _fib(n_already_today)
+
+
+def _spawn_hand(farm, board_size):
+    """First free shed-access tile (NWSE order); ties broken by min occupancy."""
+    tiles = _shed_access_tiles(board_size)
+    occupants = {tile: 0 for tile in tiles}
+    all_pos = [tuple(farm["farmer"])] + [tuple(p) for p in farm["hands"]]
+    for pos in all_pos:
+        if pos in occupants:
+            occupants[pos] += 1
+    best = sorted(occupants.items(), key=lambda kv: (kv[1], tiles.index(kv[0])))
+    return list(best[0][0])
+
+
+def _do_hire(farm, private, board_size, mult=1):
+    cost = _hire_cost(farm["hires_today"], mult)
+    if farm["money"] < cost:
+        return
+    farm["money"] -= cost
+    farm["hires_today"] += 1
+    farm["hands"].append(_spawn_hand(farm, board_size))
+    private["inventories"].append({})
+
+
+def _do_buy_land(farm, board_size):
+    n_unlocked_extra = len(farm["unlocked_quadrants"]) - 1  # NW is always there
+    if n_unlocked_extra >= len(LAND_ORDER):
+        return
+    cost = LAND_PRICES[n_unlocked_extra]
+    if farm["money"] < cost:
+        return
+    farm["money"] -= cost
+    quadrant = LAND_ORDER[n_unlocked_extra]
+    farm["unlocked_quadrants"].append(quadrant)
+    for y in range(board_size):
+        for x in range(board_size):
+            if _quadrant_of(x, y, board_size) == quadrant and farm["tiles"][y][x] == "LOCKED":
+                farm["tiles"][y][x] = None
+
+
+def _parse_order(order):
+    if not isinstance(order, list) or not order:
+        return None
+    op = order[0]
+    if op == "HIRE":
+        return {"type": "HIRE"}
+    if op == "BUY_LAND":
+        return {"type": "BUY_LAND"}
+    if op in ("BUY_SEED", "BUY_PRODUCT", "BUY_ANIMAL", "SELL"):
+        if len(order) < 3:
+            return None
+        try:
+            n = int(order[2])
+        except (TypeError, ValueError):
+            return None
+        if n <= 0:
+            return None
+        return {"type": op, "item": order[1], "remaining": n}
+    return None
+
+
+def _commit_unit(op, item, unit_price, farm, private, market, shed_capacity=100):
+    if op == "SELL":
+        if private["shed"].get(item, 0) <= 0:
+            return False
+        private["shed"][item] -= 1
+        farm["money"] += unit_price
+        # Sales at $1 do not increase market supply.
+        if unit_price > 1:
+            market["inventory"][item] += 1
+        return True
+    if op == "BUY_PRODUCT":
+        if farm["money"] < unit_price:
+            return False
+        # Bought goods land in the shed, which obeys shedCapacity like every
+        # other deposit path (pickup, shed-drop, end-of-day drop).
+        if sum(private["shed"].values()) >= shed_capacity:
+            return False
+        farm["money"] -= unit_price
+        private["shed"][item] = private["shed"].get(item, 0) + 1
+        market["inventory"][item] -= 1
+        return True
+    if op == "BUY_SEED":
+        if farm["money"] < unit_price:
+            return False
+        farm["money"] -= unit_price
+        private["seeds"][item] = private["seeds"].get(item, 0) + 1
+        return True
+    if op == "BUY_ANIMAL":
+        if farm["money"] < unit_price:
+            return False
+        if sum(private["shed"].values()) >= shed_capacity:
+            return False
+        farm["money"] -= unit_price
+        private["shed"][item] = private["shed"].get(item, 0) + 1
+        return True
+    return False
+
+
+def _refresh_prices(market):
+    for item in PRODUCTS:
+        market["prices"][item] = price(item, market["inventory"][item])
+
+
+def process_market(farms, privates, market, queues, max_orders=10, hire_mult=1,
+                   shed_capacity=100, board_size=10):
+    """Port of the engine's _process_market. Mutates farms, privates, market in place.
+
+    queues[player_id] is that player's list of market sub-orders for the turn,
+    e.g. [["SELL", "MELON", 25], ["BUY_PRODUCT", "WHEAT", 5]].
+    """
+    max_orders = max(1, max_orders)
+    n_players = len(farms)
+    queues = [list(q)[:max_orders] for q in queues]
+
+    max_len = max((len(q) for q in queues), default=0)
+    for i in range(max_len):
+        order_states = []
+        for player_id, q in enumerate(queues):
+            ostate = None
+            if i < len(q):
+                ostate = _parse_order(q[i])
+            order_states.append(ostate)
+
+        # Atomic orders (HIRE, BUY_LAND): handle once, in player order.
+        for player_id, ostate in enumerate(order_states):
+            if ostate is None:
+                continue
+            op = ostate["type"]
+            if op == "HIRE":
+                _do_hire(farms[player_id], privates[player_id], board_size, hire_mult)
+                order_states[player_id] = None
+            elif op == "BUY_LAND":
+                _do_buy_land(farms[player_id], board_size)
+                order_states[player_id] = None
+
+        # Per-unit lockstep loop for SELL / BUY_*.
+        idx_esc = 0
+        while True:
+            idx_esc += 1
+            if idx_esc >= 100_000:
+                print("WARNING: fastsim market loop exceeded 100k iterations; aborting")
+                break
+            quoted = [None] * n_players
+            for player_id, ostate in enumerate(order_states):
+                if ostate is None or ostate["remaining"] <= 0:
+                    continue
+                op = ostate["type"]
+                item = ostate["item"]
+                if op == "SELL" and item in PRODUCTS:
+                    quoted[player_id] = ("SELL", item,
+                                          price(item, market["inventory"][item]), ostate)
+                elif op == "BUY_PRODUCT" and item in ("WHEAT", "FERTILIZER"):
+                    # Quote at post-buy inventory so a buy/sell round-trip
+                    # against an unchanged market nets zero.
+                    quoted[player_id] = ("BUY_PRODUCT", item,
+                                          price(item, market["inventory"][item] - 1), ostate)
+                elif op == "BUY_SEED" and item in CROPS:
+                    quoted[player_id] = ("BUY_SEED", item, CROPS[item]["seed"], ostate)
+                elif op == "BUY_ANIMAL" and item in ANIMALS:
+                    quoted[player_id] = ("BUY_ANIMAL", item, ANIMALS[item]["cost"], ostate)
+                else:
+                    order_states[player_id] = None  # malformed sub-op; abort
+
+            if all(q is None for q in quoted):
+                break
+
+            # Both players see the same pre-commit inventory for this unit.
+            committed_any = False
+            for player_id, q in enumerate(quoted):
+                if q is None:
+                    continue
+                op, item, unit_price, ostate = q
+                ok = _commit_unit(op, item, unit_price, farms[player_id],
+                                   privates[player_id], market, shed_capacity)
+                if ok:
+                    ostate["remaining"] -= 1
+                    committed_any = True
+                else:
+                    order_states[player_id] = None  # can't continue this order
+
+            if not committed_any:
+                break
+
+        _refresh_prices(market)
