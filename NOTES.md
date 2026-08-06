@@ -484,6 +484,45 @@ A price-scaled strawberry acreage was tried and reverted: the rule fires
 downside never triggers because premium prices only rise. Byte-identical
 results. Any adaptivity has to buy *labour efficiency*, not acreage.
 
+### The PASS gap is mostly not a defect — attempted and reverted
+
+Instrumented every PASS across 3 episodes (7,910 of them):
+
+| Cause | Share |
+|---|---|
+| **no job existed at all** | **64.3%** |
+| blocked: unit carries no wheat for a pending FEED | ~18% |
+| blocked: unit carries no animal for a pending PLACE | 7.3% |
+| blocked: seeds not bought yet | ~9% |
+
+So two thirds of our idling is *correct* — the farm is fully serviced and
+there is genuinely nothing to do. Labour demand is spiky (watering and
+harvest come in bursts); we size for the peak and idle off-peak.
+
+**Hand ceiling is already optimal at 12** — `hand_ramp` was never in
+`KNOB_SPACE`, so this was the first time it was searched. vs field-proxy on
+dev 261–300: ceiling 8 → 17.5%, **10 → 100%**, **12 → 98.8%**, 14 → 40.0%,
+16 → 0.0%, 20 → 0.0% (mean $5,178 — bankrupted by hire costs). Not
+over-hired, not under-hired.
+
+*(Corrects an earlier note: `hand_ramp=16` looked "byte-identical, capped at
+12" only because v11's `hires_per_turn=4` × 3 hire-hours caps at 12/day. It
+was a rate limit, not a ceiling.)*
+
+**Two carrier-sizing fixes were tried on the ~18% wheat-blocked slice and
+both reverted.** Sizing carriers to the shortfall is a no-op in the common
+case (`ceil(16 unfed / 8 wheat) = 2`, exactly the old hardcoded 2). Spreading
+into 4 carriers × 4 wheat moved PASS 18.2% → 17.9% and cost bank. The
+blockage is an instantaneous inventory mismatch, not a carrier count.
+
+### ⚠️ Executor A/Bs against `field_proxy` are confounded
+
+`field_proxy.py` imports `main`, so **changing the executor changes the
+opponent too**. Measured: "old vs field_proxy" reported 100% and then 80% on
+byte-identical old code, purely because the proxy had moved. Freeze a
+snapshot (`git show HEAD:main.py > frozen.py`) before any executor work.
+Knob-only changes are unaffected — the proxy's knobs are fixed.
+
 **A better field opponent would settle it.** The replay tapes reproduce
 their episodes to ~0.3% median when correctly aligned, but they are
 open-loop and cannot play a new opponent. A faithful reactive

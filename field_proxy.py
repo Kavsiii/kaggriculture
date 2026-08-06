@@ -19,6 +19,13 @@ Measured over 8 episodes / 16 player-episodes of
     wheat       peak 31, late-median  3
     cows 8, sheep 6, geese 0, 3 quadrants, land bought day 7 and day 10
 
+⚠️ **It imports `main`, so it shares our executor — any change to main.py
+changes this opponent too.** Executor A/Bs measured against it are
+confounded: a carrier-sizing change moved "old vs field_proxy" from 100% to
+80% on identical code, because the proxy had changed underneath. Before
+doing executor work, freeze a snapshot (`git show HEAD:main.py > frozen.py`)
+and duel that. Knob-only changes are unaffected.
+
 This is a proxy, not the field agent itself. It runs inside OUR executor,
 so it inherits our routing -- and the real field routes *better* than we do
 (productive-action share 38.9% against our 33.9%). If anything it
