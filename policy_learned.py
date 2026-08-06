@@ -1,0 +1,220 @@
+"""Numpy-inference strategic policy — the learnable head over HeuristicPolicy.
+
+Phase 2 trains an MLP (in torch, see Task 5's export_npz) that reads
+features.featurize(ctx) and picks one bin per knob in KNOBS. This module
+only ever does INFERENCE, in pure numpy — no torch import anywhere, because
+policy_learned.py ships inside the Kaggle submission bundle and torch is not
+available (and must never be required) there.
+
+LearnedPolicy subclasses policy.HeuristicPolicy and overrides nothing about
+crop_plan/market_orders' logic — it only sets the day's strategic knobs
+(the same attributes HeuristicPolicy.__init__ takes as kwargs) once per day,
+then delegates entirely to the parent implementation. This means a knob
+setting can never produce an illegal market order or crop claim: every value
+the net can select is drawn from the same bins a human already tuned by hand
+in policy.HeuristicPolicy's defaults, and the parent class's own tile/budget
+clamping (min(want, avail), budget -= cost only if affordable, ...) still
+applies unchanged.
+
+Untrained (weights_path=None) behaves EXACTLY as HeuristicPolicy: no net is
+loaded, no knob is overridden, no RNG is drawn. This is what makes it safe
+to ship even before training finishes — the class degrades to today's tuned
+heuristic, not to some undefined or crashing state.
+
+Knob space (7 heads, LOCKED — Task 5's torch network must match this exactly):
+    melon_tiles   -> self.melon_tiles                 (replaces value)
+    wheat_tiles   -> self.wheat_tiles                  (replaces value)
+    cow_target    -> self.targets["COW"]               (replaces value)
+    sheep_target  -> self.targets["SHEEP"]             (replaces value)
+    hand_cap      -> self.hand_ramp[-1]'s hand count   (overrides only the
+                     FINAL ramp level; earlier (day, hands) steps are kept —
+                     the early-day ramp is load-bearing, measured to beat a
+                     flat hire count)
+    land_quads    -> self.land_quadrants               (replaces value)
+    sell_hold     -> self._sell_hold flag, consumed only inside
+                     market_orders() to suppress SELL orders for
+                     ("MELON", "MILK", "WOOL") that day. WHEAT and
+                     FERTILIZER always sell regardless of sell_hold: WHEAT is
+                     feed-linked (holding it back starves the herd) and
+                     FERTILIZER has no town demand and only ever loses value,
+                     so there is never a reason to hold it.
+
+MLP shape (LOCKED): 32 (features.FEATURE_DIM) -> 64 (tanh) -> 64 (tanh) ->
+[sum(len(bins) for _, bins in KNOBS) logits, +1 value] = 26 + 1 = 27 outputs.
+
+Weight array names in the .npz (stable, documented — Task 5's export_npz
+writes these same names so save_weights/load_weights round-trip a torch
+model's trained parameters unchanged):
+    W1 (32, 64)   b1 (64,)
+    W2 (64, 64)   b2 (64,)
+    W3 (64, 27)   b3 (27,)
+Row-vector convention: forward computes x @ W + b (x is a 1-D (32,) row),
+matching torch.nn.Linear's weight.T layout — Task 5 must transpose
+Linear.weight (out_features, in_features) to (in_features, out_features)
+when exporting.
+"""
+import numpy as np
+
+import features
+import policy
+
+KNOBS = [
+    ("melon_tiles",  (0, 14, 28, 42)),
+    ("wheat_tiles",  (10, 20, 30, 45)),
+    ("cow_target",   (0, 4, 8, 12)),
+    ("sheep_target", (0, 3, 6, 9)),
+    ("hand_cap",     (4, 8, 12, 16)),     # overrides HAND_RAMP's final level
+    ("land_quads",   (1, 2, 3, 4)),
+    ("sell_hold",    (0, 1)),             # 1 = hold premium sales this day
+]
+
+HIDDEN = 64
+N_LOGITS = sum(len(bins) for _, bins in KNOBS)  # 26
+N_OUT = N_LOGITS + 1                            # + 1 value head = 27
+
+_PREMIUM = ("MELON", "MILK", "WOOL")
+
+
+def forward(arrays, x):
+    """MLP forward pass, pure numpy. x: float32[FEATURE_DIM] (or batched
+    [N, FEATURE_DIM]). Returns (logits, value): logits is float[N_LOGITS]
+    (concatenated across all 7 knob heads, in KNOBS order), value is a
+    scalar float. Module-level so Task 5's torch/numpy agreement test can
+    import and call it directly against the same weight arrays.
+    """
+    h1 = np.tanh(x @ arrays["W1"] + arrays["b1"])
+    h2 = np.tanh(h1 @ arrays["W2"] + arrays["b2"])
+    out = h2 @ arrays["W3"] + arrays["b3"]
+    logits = out[..., :N_LOGITS]
+    value = out[..., N_LOGITS]
+    return logits, value
+
+
+def decode_knobs(logits):
+    """logits: float[N_LOGITS] -> {knob_name: chosen_bin_value}, argmax per
+    head segment (deterministic — inference has no need to sample)."""
+    knobs = {}
+    i = 0
+    for name, bins in KNOBS:
+        n = len(bins)
+        seg = logits[i:i + n]
+        knobs[name] = bins[int(np.argmax(seg))]
+        i += n
+    return knobs
+
+
+def random_weights(rng, scale=0.1):
+    """Random weight dict with the naming scheme documented on the module
+    docstring, suitable for save_weights/load_weights round-tripping and for
+    proving the knob->executor wiring can't produce an illegal agent no
+    matter what the net outputs (test_random_weights_run_a_full_fastsim_episode)."""
+    return {
+        "W1": rng.normal(0, scale, (features.FEATURE_DIM, HIDDEN)).astype(np.float32),
+        "b1": np.zeros(HIDDEN, dtype=np.float32),
+        "W2": rng.normal(0, scale, (HIDDEN, HIDDEN)).astype(np.float32),
+        "b2": np.zeros(HIDDEN, dtype=np.float32),
+        "W3": rng.normal(0, scale, (HIDDEN, N_OUT)).astype(np.float32),
+        "b3": np.zeros(N_OUT, dtype=np.float32),
+    }
+
+
+def save_weights(path, arrays):
+    np.savez(path, **arrays)
+
+
+def load_weights(path):
+    loaded = np.load(path)
+    return {k: loaded[k] for k in loaded.files}
+
+
+class LearnedPolicy(policy.HeuristicPolicy):
+    """HeuristicPolicy with its strategic knobs re-decided once per day by a
+    numpy MLP over features.featurize(ctx). See module docstring for the
+    knob -> attribute mapping and the untrained-safety guarantee.
+
+    Knob decisions are cached on ctx["day"] — crop_plan and market_orders
+    are each called many times a day (once per hour main.py's agent() runs)
+    and must not re-sample per call, or the strategic signal a Phase 2 RL
+    trainer sees is corrupted by intra-day churn.
+    """
+
+    def __init__(self, weights_path=None, **kwargs):
+        super().__init__(**kwargs)
+        self.weights_path = weights_path
+        self.arrays = load_weights(weights_path) if weights_path is not None else None
+        self._hand_ramp_base = self.hand_ramp
+        self._day_cache = None
+        self._forced = None
+        self._sell_hold = 0
+
+    def _force_knobs(self, knobs):
+        """Test hook: force specific knob values directly, bypassing the
+        net entirely. `knobs` may be a partial dict (only some knob names).
+        Applied on every subsequent crop_plan/market_orders call regardless
+        of day — test-only, real inference uses the once-per-day cache."""
+        self._forced = dict(knobs)
+
+    def _apply_knobs(self, knobs):
+        if "melon_tiles" in knobs:
+            self.melon_tiles = knobs["melon_tiles"]
+        if "wheat_tiles" in knobs:
+            self.wheat_tiles = knobs["wheat_tiles"]
+        if "cow_target" in knobs or "sheep_target" in knobs:
+            targets = dict(self.targets)
+            if "cow_target" in knobs:
+                targets["COW"] = knobs["cow_target"]
+            if "sheep_target" in knobs:
+                targets["SHEEP"] = knobs["sheep_target"]
+            self.targets = targets
+        if "hand_cap" in knobs:
+            base = self._hand_ramp_base
+            last_day, _last_hands = base[-1]
+            self.hand_ramp = tuple(list(base[:-1]) + [(last_day, knobs["hand_cap"])])
+        if "land_quads" in knobs:
+            self.land_quadrants = knobs["land_quads"]
+        if "sell_hold" in knobs:
+            self._sell_hold = knobs["sell_hold"]
+
+    def _decide_knobs(self, ctx):
+        if self._forced is not None:
+            self._apply_knobs(self._forced)
+            return
+        if self.arrays is None:
+            return  # untrained: identical to HeuristicPolicy, no override
+        day = ctx["day"]
+        if self._day_cache == day:
+            return
+        x = features.featurize(ctx)
+        logits, _value = forward(self.arrays, x)
+        self._apply_knobs(decode_knobs(logits))
+        self._day_cache = day
+
+    def crop_plan(self, ctx):
+        self._decide_knobs(ctx)
+        return super().crop_plan(ctx)
+
+    def market_orders(self, ctx):
+        self._decide_knobs(ctx)
+        orders = super().market_orders(ctx)
+        if self._sell_hold:
+            orders = [o for o in orders
+                      if not (o[0] == "SELL" and o[1] in _PREMIUM)]
+        return orders
+
+
+def make_agent(weights_path):
+    """Build an agent function (obs -> action dict) backed by a
+    LearnedPolicy loaded from weights_path, suitable for fastsim.run_episode
+    or the kaggle_environments harness.
+
+    NOT SAFE to call twice with different weights_path values within one
+    process: it swaps the module-global main.POLICY, so a second call
+    clobbers the first call's policy (main.agent always reads whatever
+    main.POLICY currently points to). This is fine in practice because
+    rollout.py/collector.py's worker processes each import `main` fresh —
+    the module-global swap is scoped to that one process. Do not use this
+    inside a single process to run two different weight sets concurrently.
+    """
+    import main
+    main.POLICY = LearnedPolicy(weights_path)
+    return main.agent
