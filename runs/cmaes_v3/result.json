@@ -1,0 +1,431 @@
+{
+  "best_knobs": {
+    "cow_target": 7,
+    "hires_per_turn": 7,
+    "land_quadrants": 3,
+    "melon_tiles": 16,
+    "sheep_target": 9,
+    "strawberry_tiles": 39,
+    "wheat_buffer_mult": 13,
+    "wheat_tiles": 23
+  },
+  "best_score": 1.0,
+  "history": [
+    {
+      "best_score": 0.65,
+      "generation": 0,
+      "mean_knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 7,
+        "land_quadrants": 2,
+        "melon_tiles": 13,
+        "sheep_target": 7,
+        "strawberry_tiles": 46,
+        "wheat_buffer_mult": 13,
+        "wheat_tiles": 26
+      },
+      "scores": [
+        0.0,
+        0.0,
+        0.3625,
+        0.0,
+        0.0,
+        0.0,
+        0.65,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sigma": 2.701482975678381
+    },
+    {
+      "best_score": 0.65,
+      "generation": 1,
+      "mean_knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 16,
+        "sheep_target": 7,
+        "strawberry_tiles": 44,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 27
+      },
+      "scores": [
+        0.0,
+        0.0,
+        0.275,
+        0.0,
+        0.1375,
+        0.275,
+        0.0,
+        0.1,
+        0.3,
+        0.575,
+        0.0,
+        0.2125
+      ],
+      "sigma": 2.609273193539552
+    },
+    {
+      "best_score": 0.65,
+      "generation": 2,
+      "mean_knobs": {
+        "cow_target": 10,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 16,
+        "sheep_target": 7,
+        "strawberry_tiles": 45,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 26
+      },
+      "scores": [
+        0.0,
+        0.0875,
+        0.0,
+        0.0,
+        0.15,
+        0.0,
+        0.55,
+        0.65,
+        0.0,
+        0.0,
+        0.05,
+        0.0
+      ],
+      "sigma": 2.349511573185964
+    },
+    {
+      "best_score": 0.775,
+      "generation": 3,
+      "mean_knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 15,
+        "sheep_target": 8,
+        "strawberry_tiles": 42,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 26
+      },
+      "scores": [
+        0.2125,
+        0.775,
+        0.4625,
+        0.0,
+        0.0125,
+        0.0,
+        0.0,
+        0.5125,
+        0.6375,
+        0.0,
+        0.325,
+        0.0
+      ],
+      "sigma": 2.2462326228345972
+    },
+    {
+      "best_score": 0.775,
+      "generation": 4,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 18,
+        "sheep_target": 7,
+        "strawberry_tiles": 40,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 25
+      },
+      "scores": [
+        0.0,
+        0.025,
+        0.0,
+        0.0,
+        0.0,
+        0.575,
+        0.0,
+        0.0,
+        0.0375,
+        0.0,
+        0.075,
+        0.0
+      ],
+      "sigma": 2.3221533145931788
+    },
+    {
+      "best_score": 0.975,
+      "generation": 5,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 18,
+        "sheep_target": 9,
+        "strawberry_tiles": 40,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 26
+      },
+      "scores": [
+        0.0,
+        0.1875,
+        0.3,
+        0.125,
+        0.15,
+        0.6875,
+        0.975,
+        0.0125,
+        0.775,
+        0.0,
+        0.8,
+        0.0
+      ],
+      "sigma": 2.2919153854910643
+    },
+    {
+      "best_score": 0.975,
+      "generation": 6,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 17,
+        "sheep_target": 7,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 25
+      },
+      "scores": [
+        0.4875,
+        0.0,
+        0.0,
+        0.0625,
+        0.6125,
+        0.0,
+        0.7,
+        0.0,
+        0.0,
+        0.625,
+        0.25,
+        0.0
+      ],
+      "sigma": 2.1419444200827127
+    },
+    {
+      "best_score": 0.9875,
+      "generation": 7,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 18,
+        "sheep_target": 8,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 23
+      },
+      "scores": [
+        0.9875,
+        0.075,
+        0.0,
+        0.4,
+        0.975,
+        0.0125,
+        0.0,
+        0.6875,
+        0.0,
+        0.15,
+        0.55,
+        0.425
+      ],
+      "sigma": 2.0136903704263047
+    },
+    {
+      "best_score": 1.0,
+      "generation": 8,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 18,
+        "sheep_target": 8,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 23
+      },
+      "scores": [
+        0.0,
+        0.0,
+        0.0125,
+        0.0375,
+        0.325,
+        0.5125,
+        0.1,
+        0.0,
+        1.0,
+        0.0,
+        0.75,
+        0.0
+      ],
+      "sigma": 1.800461631830521
+    },
+    {
+      "best_score": 1.0,
+      "generation": 9,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 18,
+        "sheep_target": 9,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 22
+      },
+      "scores": [
+        0.75,
+        0.1875,
+        0.9125,
+        0.0,
+        0.0,
+        0.9625,
+        0.0,
+        0.4,
+        0.525,
+        0.4375,
+        0.0,
+        0.0
+      ],
+      "sigma": 1.7665591770057782
+    },
+    {
+      "best_score": 1.0,
+      "generation": 10,
+      "mean_knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 18,
+        "sheep_target": 9,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 21
+      },
+      "scores": [
+        0.0,
+        0.0,
+        0.025,
+        0.9375,
+        0.7,
+        0.0,
+        0.875,
+        0.125,
+        0.0,
+        0.45,
+        0.5375,
+        0.5375
+      ],
+      "sigma": 1.858210654368521
+    },
+    {
+      "best_score": 1.0,
+      "generation": 11,
+      "mean_knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 10,
+        "strawberry_tiles": 37,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 23
+      },
+      "scores": [
+        0.0,
+        0.0,
+        0.0,
+        0.1,
+        0.0125,
+        0.325,
+        0.4625,
+        0.05,
+        0.4,
+        0.8875,
+        0.0,
+        0.175
+      ],
+      "sigma": 1.7890218465958745
+    },
+    {
+      "best_score": 1.0,
+      "generation": 12,
+      "mean_knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 10,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 23
+      },
+      "scores": [
+        0.75,
+        0.2875,
+        0.8125,
+        0.0,
+        0.3375,
+        0.525,
+        0.0,
+        0.7625,
+        0.0,
+        0.2125,
+        0.3875,
+        0.45
+      ],
+      "sigma": 1.668002824800594
+    },
+    {
+      "best_score": 1.0,
+      "generation": 13,
+      "mean_knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 10,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 22
+      },
+      "scores": [
+        0.0875,
+        0.0125,
+        0.6375,
+        0.0,
+        0.075,
+        0.1125,
+        0.0,
+        0.375,
+        0.0,
+        0.0,
+        0.725,
+        0.7875
+      ],
+      "sigma": 1.5095137502826754
+    }
+  ],
+  "mean_knobs": {
+    "cow_target": 9,
+    "hires_per_turn": 7,
+    "land_quadrants": 4,
+    "melon_tiles": 19,
+    "sheep_target": 10,
+    "strawberry_tiles": 38,
+    "wheat_buffer_mult": 15,
+    "wheat_tiles": 22
+  }
+}

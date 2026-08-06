@@ -404,7 +404,37 @@ productive-action share (38.9%) beats ours (33.9%).
 **Add a field-proxy duel to every future gate.** Beating the previous
 version is necessary and nowhere near sufficient.
 
-## Current: v12 — CMA-ES over the knob space (2026-08-07)
+## Current: v13 — CMA-ES optimised against the field (2026-08-07)
+
+```
+strawberry 39, melon 16, wheat 23, cows 7, sheep 9,
+3 quadrants, hires_per_turn 7, wheat_buffer_mult 1.3
+```
+
+`runs/cmaes_v3`. Same searcher as v12, one change that mattered: **fitness
+is scored against `field_proxy.py`, not against our own incumbent.**
+Selected on dev seeds 201–240 and 261–300; holdout confirmatory only.
+
+| Opponent (holdout 31–50, both seats) | v13 | v12 |
+|---|---|---|
+| **field-proxy** | **100%** (40/40), $118,203 vs $108,109 | 85% |
+| v12 | 60.0%, $108,040 vs $106,943 | — |
+| v10 | 100%, $101,105 vs $78,389 | 100% |
+
+Seat split 0.5%. Bundle clean through the real Kaggle loader.
+
+**Opponent-specific overfitting is real and was visible in the candidates.**
+Two siblings beat the field-proxy 97.5% and 88.8% but *lost to v12* (9.0%,
+13.8%). v13 was chosen because it is the only candidate strong against both.
+**Screen every candidate against at least two different opponents** — a
+single-opponent win rate does not distinguish a better agent from one
+specialised to that opponent.
+
+Note the optimum genuinely moves with the opponent: against v11 the search
+wanted strawberry 46 / melon 12; against the field it wants strawberry 39 /
+melon 16.
+
+## Previous: v12 — CMA-ES over the knob space (2026-08-07)
 
 ```
 strawberry 46, melon 12, wheat 25, cows 8, sheep 8,

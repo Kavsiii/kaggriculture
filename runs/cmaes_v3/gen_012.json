@@ -1,0 +1,187 @@
+{
+  "best_score": 1.0,
+  "candidates": [
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 4,
+        "land_quadrants": 3,
+        "melon_tiles": 17,
+        "sheep_target": 10,
+        "strawberry_tiles": 37,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 22
+      },
+      "score": 0.75
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 16,
+        "sheep_target": 11,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 24
+      },
+      "score": 0.2875
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 20,
+        "sheep_target": 9,
+        "strawberry_tiles": 35,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 26
+      },
+      "score": 0.8125
+    },
+    {
+      "knobs": {
+        "cow_target": 10,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 19,
+        "sheep_target": 11,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 25
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 11,
+        "strawberry_tiles": 34,
+        "wheat_buffer_mult": 18,
+        "wheat_tiles": 24
+      },
+      "score": 0.3375
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 11,
+        "strawberry_tiles": 34,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 20
+      },
+      "score": 0.525
+    },
+    {
+      "knobs": {
+        "cow_target": 10,
+        "hires_per_turn": 5,
+        "land_quadrants": 2,
+        "melon_tiles": 17,
+        "sheep_target": 10,
+        "strawberry_tiles": 40,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 23
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 10,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 21
+      },
+      "score": 0.7625
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 1,
+        "melon_tiles": 20,
+        "sheep_target": 10,
+        "strawberry_tiles": 34,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 24
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 12,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 22
+      },
+      "score": 0.2125
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 21,
+        "sheep_target": 13,
+        "strawberry_tiles": 34,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 17
+      },
+      "score": 0.3875
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 12,
+        "strawberry_tiles": 43,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 19
+      },
+      "score": 0.45
+    }
+  ],
+  "generation": 12,
+  "mean_knobs": {
+    "cow_target": 7,
+    "hires_per_turn": 6,
+    "land_quadrants": 4,
+    "melon_tiles": 19,
+    "sheep_target": 10,
+    "strawberry_tiles": 36,
+    "wheat_buffer_mult": 15,
+    "wheat_tiles": 23
+  },
+  "scores": [
+    0.75,
+    0.2875,
+    0.8125,
+    0.0,
+    0.3375,
+    0.525,
+    0.0,
+    0.7625,
+    0.0,
+    0.2125,
+    0.3875,
+    0.45
+  ],
+  "sigma": 1.668002824800594
+}

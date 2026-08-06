@@ -63,27 +63,34 @@ def _build_policy():
                 return policy_learned.LearnedPolicy(w)
             except Exception:
                 break
-    # v12, found by CMA-ES (runs/cmaes_v2) and selected on dev seeds only.
+    # v13, found by CMA-ES (runs/cmaes_v3) optimising against field_proxy.py
+    # rather than against our own incumbent. Selected on dev seeds 201-240
+    # and 261-300; holdout 31-50 was confirmatory only.
     #
-    # Beats v11 100% on unseen dev 261-300 and 100% (40/40) on the untouched
-    # holdout 31-50 ($119,058 vs $109,303, seat split 0.9%). More
-    # importantly it is the first agent in this lineage to beat the FIELD:
-    # 85% against a field-proxy built from the replays' measured standing
-    # tiles, on both dev 261-300 and holdout 31-50. v11 scores 5%/2.5%
-    # against that same opponent, and v8/v10 score 0% -- beating our own
-    # lineage proved almost nothing.
+    # On the untouched holdout, both seats:
+    #   vs field_proxy  100% (40/40)  $118,203 vs $108,109  seat split 0.5%
+    #   vs v12           60.0%        $108,040 vs $106,943
+    #   vs v10          100%          $101,105 vs  $78,389
     #
-    # Do not judge this config by self-play: its mirror-match median is
-    # LOWER than v11's ($106,710 vs $112,635) because an aggressive
+    # Beating our own lineage means little on its own -- v11 beat v10 on
+    # 100% of holdout games and still lost to the field 5-95. The number
+    # that moved here is the field one: v12 scored 85%, v13 scores 100%.
+    #
+    # Two sibling candidates beat the field 97.5% and 88.8% but LOST to v12
+    # (9.0%, 13.8%) -- opponent-specific overfitting. This config was picked
+    # because it is the only one strong against both.
+    #
+    # Do not judge any of these by self-play: v12's mirror median is LOWER
+    # than v11's despite beating it 100% head-to-head, because an aggressive
     # strategy crashes prices against a copy of itself. NOTES records the
     # same trap for v8 vs v7.
     #
     # HeuristicPolicy's own constructor defaults stay at v8 so
     # test_policy.py keeps proving the refactor reproduces v8 byte-for-byte.
     return policy.HeuristicPolicy(
-        strawberry_tiles=46, melon_tiles=12, wheat_tiles=25,
-        targets={"COW": 8, "SHEEP": 8}, land_quadrants=3,
-        hires_per_turn=6, wheat_buffer_mult=1.5,
+        strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
+        targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
+        hires_per_turn=7, wheat_buffer_mult=1.3,
     )
 
 

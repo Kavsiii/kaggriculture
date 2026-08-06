@@ -1,0 +1,187 @@
+{
+  "best_score": 1.0,
+  "candidates": [
+    {
+      "knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 8,
+        "land_quadrants": 2,
+        "melon_tiles": 16,
+        "sheep_target": 4,
+        "strawberry_tiles": 32,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 19
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 22,
+        "sheep_target": 8,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 19
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 4,
+        "hires_per_turn": 3,
+        "land_quadrants": 1,
+        "melon_tiles": 18,
+        "sheep_target": 10,
+        "strawberry_tiles": 33,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 21
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 7,
+        "land_quadrants": 2,
+        "melon_tiles": 18,
+        "sheep_target": 10,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 20
+      },
+      "score": 0.1
+    },
+    {
+      "knobs": {
+        "cow_target": 11,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 12,
+        "strawberry_tiles": 41,
+        "wheat_buffer_mult": 20,
+        "wheat_tiles": 23
+      },
+      "score": 0.0125
+    },
+    {
+      "knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 9,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 23
+      },
+      "score": 0.325
+    },
+    {
+      "knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 10,
+        "strawberry_tiles": 37,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 24
+      },
+      "score": 0.4625
+    },
+    {
+      "knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 8,
+        "land_quadrants": 2,
+        "melon_tiles": 18,
+        "sheep_target": 7,
+        "strawberry_tiles": 37,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 19
+      },
+      "score": 0.05
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 11,
+        "strawberry_tiles": 36,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 23
+      },
+      "score": 0.4
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 3,
+        "melon_tiles": 20,
+        "sheep_target": 11,
+        "strawberry_tiles": 37,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 22
+      },
+      "score": 0.8875
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 6,
+        "land_quadrants": 2,
+        "melon_tiles": 16,
+        "sheep_target": 9,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 12,
+        "wheat_tiles": 21
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 20,
+        "sheep_target": 8,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 14,
+        "wheat_tiles": 20
+      },
+      "score": 0.175
+    }
+  ],
+  "generation": 11,
+  "mean_knobs": {
+    "cow_target": 7,
+    "hires_per_turn": 8,
+    "land_quadrants": 4,
+    "melon_tiles": 19,
+    "sheep_target": 10,
+    "strawberry_tiles": 37,
+    "wheat_buffer_mult": 15,
+    "wheat_tiles": 23
+  },
+  "scores": [
+    0.0,
+    0.0,
+    0.0,
+    0.1,
+    0.0125,
+    0.325,
+    0.4625,
+    0.05,
+    0.4,
+    0.8875,
+    0.0,
+    0.175
+  ],
+  "sigma": 1.7890218465958745
+}

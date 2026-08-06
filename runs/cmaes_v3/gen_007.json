@@ -1,0 +1,187 @@
+{
+  "best_score": 0.9875,
+  "candidates": [
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 17,
+        "sheep_target": 10,
+        "strawberry_tiles": 40,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 22
+      },
+      "score": 0.9875
+    },
+    {
+      "knobs": {
+        "cow_target": 11,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 14,
+        "sheep_target": 7,
+        "strawberry_tiles": 40,
+        "wheat_buffer_mult": 18,
+        "wheat_tiles": 23
+      },
+      "score": 0.075
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 1,
+        "melon_tiles": 18,
+        "sheep_target": 3,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 18,
+        "wheat_tiles": 26
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 16,
+        "sheep_target": 4,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 10,
+        "wheat_tiles": 27
+      },
+      "score": 0.4
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 8,
+        "land_quadrants": 3,
+        "melon_tiles": 17,
+        "sheep_target": 6,
+        "strawberry_tiles": 38,
+        "wheat_buffer_mult": 15,
+        "wheat_tiles": 26
+      },
+      "score": 0.975
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 19,
+        "sheep_target": 3,
+        "strawberry_tiles": 41,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 23
+      },
+      "score": 0.0125
+    },
+    {
+      "knobs": {
+        "cow_target": 9,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 18,
+        "sheep_target": 6,
+        "strawberry_tiles": 41,
+        "wheat_buffer_mult": 13,
+        "wheat_tiles": 25
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 3,
+        "melon_tiles": 21,
+        "sheep_target": 5,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 13,
+        "wheat_tiles": 23
+      },
+      "score": 0.6875
+    },
+    {
+      "knobs": {
+        "cow_target": 6,
+        "hires_per_turn": 8,
+        "land_quadrants": 1,
+        "melon_tiles": 13,
+        "sheep_target": 5,
+        "strawberry_tiles": 35,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 24
+      },
+      "score": 0.0
+    },
+    {
+      "knobs": {
+        "cow_target": 7,
+        "hires_per_turn": 6,
+        "land_quadrants": 4,
+        "melon_tiles": 15,
+        "sheep_target": 4,
+        "strawberry_tiles": 41,
+        "wheat_buffer_mult": 17,
+        "wheat_tiles": 23
+      },
+      "score": 0.15
+    },
+    {
+      "knobs": {
+        "cow_target": 11,
+        "hires_per_turn": 8,
+        "land_quadrants": 4,
+        "melon_tiles": 20,
+        "sheep_target": 9,
+        "strawberry_tiles": 41,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 21
+      },
+      "score": 0.55
+    },
+    {
+      "knobs": {
+        "cow_target": 8,
+        "hires_per_turn": 7,
+        "land_quadrants": 4,
+        "melon_tiles": 15,
+        "sheep_target": 6,
+        "strawberry_tiles": 39,
+        "wheat_buffer_mult": 16,
+        "wheat_tiles": 27
+      },
+      "score": 0.425
+    }
+  ],
+  "generation": 7,
+  "mean_knobs": {
+    "cow_target": 8,
+    "hires_per_turn": 7,
+    "land_quadrants": 4,
+    "melon_tiles": 18,
+    "sheep_target": 8,
+    "strawberry_tiles": 39,
+    "wheat_buffer_mult": 15,
+    "wheat_tiles": 23
+  },
+  "scores": [
+    0.9875,
+    0.075,
+    0.0,
+    0.4,
+    0.975,
+    0.0125,
+    0.0,
+    0.6875,
+    0.0,
+    0.15,
+    0.55,
+    0.425
+  ],
+  "sigma": 2.0136903704263047
+}
