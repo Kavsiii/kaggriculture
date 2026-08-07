@@ -286,11 +286,9 @@ def agent_with_policy(obs, pol):
             # tile unless it is watered today; an in-window watering only
             # buys a yield bonus. Losing the tile costs the seed and every
             # remaining yield, so the dying tile goes first.
-            dying = t["consecutive_unwatered"] >= 1 and day < pol.last_day
-            if dying:
-                jobs.append({"prio": pol.urgent_water_prio, "pos": (x, y),
-                             "act": ["WATER"], "need": None})
-            elif in_window:
+            if in_window:
+                jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
+            elif t["consecutive_unwatered"] >= 1 and day < pol.last_day:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
         cap = cd["cap"]
         harvestable = t.get("yield_units", 0) > 0 and age >= cd["first"]
@@ -338,7 +336,7 @@ def agent_with_policy(obs, pol):
     bi = 0
     for _ in range(max(0, want_past)):
         if bi < len(empties_sorted):
-            jobs.append({"prio": pol.pasture_prio, "pos": empties_sorted[bi],
+            jobs.append({"prio": 3, "pos": empties_sorted[bi],
                          "act": ["BUILD_PASTURE"], "need": None})
             bi += 1
 
@@ -371,14 +369,13 @@ def agent_with_policy(obs, pol):
     }
     plant_counts = {}
     for crop, take_n in pol.crop_plan(ctx):
-        # `rest` is nearest-first. Wheat is the cheapest, shortest-lived crop
-        # and mostly feeds the herd, so it is the one that should walk.
-        if pol.wheat_far and crop == "WHEAT" and take_n:
-            take = rest[len(rest) - take_n:] if take_n < len(rest) else rest[:]
-            rest = rest[:max(0, len(rest) - take_n)]
-        else:
-            take = rest[:take_n]
-            rest = rest[take_n:]
+        # `rest` is nearest-first. Handing wheat the FAR end instead
+        # reproduces the cohort's crop layout almost exactly (wheat 2.11 ->
+        # 5.33, strawberry 5.50 -> 4.40 against their 4.84 / 4.47) and loses
+        # 2.5%: they buy ~760 wheat an episode, we grow ours, so near-shed
+        # wheat is short-hauled for us and free for them.
+        take = rest[:take_n]
+        rest = rest[take_n:]
         for pos in take:
             jobs.append({"prio": 3, "pos": pos, "act": ["PLANT", crop], "need": "seed"})
         plant_counts[crop] = plant_counts.get(crop, 0) + len(take)
@@ -455,9 +452,15 @@ def agent_with_policy(obs, pol):
             break
         take(best[2], best[1])
 
-    # Leftovers: haul on the final day, else idle. (Pre-positioning idle units
-    # toward pending work was measured as a dead knob — R1+R2 already claim
-    # every unit that has anything to do.)
+    # Leftovers: haul on the final day, else idle. Pre-positioning idle units
+    # was tried twice and neither form works. Toward *pending* work it is a
+    # no-op -- R1+R2 already claim every unit with a job available. Toward
+    # work that does not exist yet (the shed, the nearest animal, tomorrow's
+    # watering) it wins 63-70% head-to-head and is EXACTLY neutral against
+    # real cohort tapes (mean $106,650 against v16's $106,649), because it
+    # only relabels PASS as MOVE: moves per productive action went 1.37 ->
+    # 1.54 with the productive share unchanged at 34.8%. Moves-per-productive
+    # is not a defect metric, for the same reason PASS% is not.
     for ui in sorted(free):
         pos = unit_pos[ui]
         if ui in hauling:

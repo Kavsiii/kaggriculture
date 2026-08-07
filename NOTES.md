@@ -73,8 +73,9 @@ after the ledger fix, and only one is closed:
   now 1.88, and it was invisible to every tile-ordering knob (see v16).
 - **crops died unwatered ~31/episode against their ~20** — still open, and the
   obvious fix (prioritise dying tiles) *loses* 2.5%.
-- **1.41 moves per productive action against their 1.15** — still open. v16
-  closed part of it; the rest is routing, not layout.
+- **34.8% productive-action share against their 40.7%** — still open, and it
+  is *not* reachable through the moves-per-productive ratio: parking idle
+  units improves that ratio's inputs and buys nothing (see below).
 
 **When a change should move a measurable and the A/B is flat, re-measure the
 measurable before believing the A/B.** `pasture_prio=2` scored 52.5% and left
@@ -102,6 +103,60 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## The knob space is closed, and so is pre-positioning (2026-08-07)
+
+Everything below was measured **on top of v16**, after the layout change moved
+the farm's labour economics enough to justify re-opening settled questions
+(self-play median $103,924 → $120,412). 40 both-seat games, dev 201–240,
+against `versions/frozen_v16.py`. Nothing survived.
+
+| Retested delta | vs v14 (earlier) | vs v16 (now) |
+|---|---|---|
+| cows 7 → 8 | 75.0% | 50.0% |
+| sheep 9 → 6 | 32.5% | 22.5% |
+| herd → 8/6 | 33.8% | 22.5% |
+| strawberry 39 → 42 | 35.0% | 26.2% |
+| melon 16 → 12 | 55.0% | 36.2% |
+| wheat 23 → 31 | 42.5% | 62.5% (means equal — near no-op) |
+| **4th quadrant** | 5.0% | **0.0%** (fifth rejection) |
+| hand ramp → 14 | 8.8% | 1.2% |
+| urgent watering | 2.5% | 0.0% |
+| wheat on far tiles | — | 11.2% |
+| CARE prio 2 → 1 / 0 | — | 53.8% / 50.0% (noise) |
+
+**Cows 7 → 8 is now dead too.** It won 75%/66%/62% against v14 and v15 and
+scores exactly 50.0% against v16 — the tighter pasture ring already bought
+whatever the extra cow was buying. It was never shipped, which is the second
+time that rule paid.
+
+### Pre-positioning idle units: wins head-to-head, worth exactly nothing
+
+NOTES recorded "pre-positioning toward pending work" as a dead knob, and it
+is — R1+R2 claim every unit that has a job available, so nothing is pending.
+The untested half is walking toward work that does not exist *yet*, which is
+where 62% of our idling lives. Three targets, on top of v16:
+
+| Park target | vs v16 |
+|---|---|
+| shed access | 63.8% |
+| nearest animal | 70.0% → 68.8% on unseen seeds |
+| tomorrow's watering | 50.0% |
+
+Nearest-animal held up head-to-head across two seed ranges and is **exactly
+neutral against real cohort tapes: mean $106,650 against v16's $106,649.**
+
+The mechanism says why. It does not shorten trips — it lengthens them. Moves
+per productive action went **1.37 → 1.54** while the productive share stayed
+at 34.8%. All it does is relabel a PASS as a MOVE.
+
+**So moves-per-productive is not a defect metric either**, for the same reason
+PASS% is not. The cohort's 1.15 comes from having more productive work per
+trip, not from walking less between the same jobs. Chasing the ratio directly
+optimises the denominator.
+
+Every losing knob here was **deleted rather than left behind a flag**, as the
+fertiliser round established. The findings are the artefact; the code is not.
 
 ## Current: v16 — the herd rings the shed (2026-08-07)
 

@@ -15,8 +15,7 @@ class HeuristicPolicy:
                  land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
                  strawberry_tiles=0, strawberry_plant_until=17,
-                 haul_threshold=0, urgent_feed_prio=0, urgent_water_prio=0,
-                 pasture_prio=3, wheat_far=False,
+                 haul_threshold=0, urgent_feed_prio=0,
                  pasture_cap_before_land=99):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
@@ -48,62 +47,42 @@ class HeuristicPolicy:
         # DROPs 1.1% of actions against our 0.2%; that verdict predates the
         # current routing, so it is a knob rather than a constant.
         self.haul_threshold = haul_threshold
-        # Priority for a job whose subject dies tonight if it is not done.
-        # An animal escapes at consecutive_unfed >= 2 and a crop weeds at
-        # consecutive_unwatered >= 2 (`kaggriculture.py:761`, `:795`), both
-        # evaluated in the end-of-day refresh -- so anything already at 1 is
-        # on its last day. v14 files those at prio 0, level with a routine
-        # bonus-window watering, and loses 2.0 animals and ~31 crops an
-        # episode where the top cohort loses 0.07 and ~20.
+        # Priority for a FEED whose animal escapes tonight. An animal is lost
+        # at consecutive_unfed >= 2, evaluated in the end-of-day refresh
+        # (`kaggriculture.py:795`), so one already at 1 is on its last day.
+        # v14 filed that FEED at prio 0, level with a routine bonus-window
+        # watering, and lost 1.5 animals an episode where the top cohort
+        # loses 0.07. At -1 the loss rate is zero.
         #
-        # This only re-orders work that already exists. Every previous
-        # attempt to close a gap by *creating* work (fertiliser, seed
-        # buffers, extra carriers, a 4th quadrant, more hands) lost money;
-        # that finding does not apply to a scheduling change.
+        # This only re-orders work that already exists. Every attempt to close
+        # a gap by *creating* work (fertiliser, seed buffers, extra carriers,
+        # a 4th quadrant, more hands) lost money; that finding does not apply
+        # to a scheduling change.
         #
-        # Separate knobs because the two are not the same trade. Feeding a
-        # starving animal is cheap and saves $400-500 plus its production;
-        # rescuing a dying tile can drag a unit across the farm, and the
-        # bonus-window watering it displaces may be worth more than the tile.
+        # The same urgency on *watering* was tried and lost 2.5% (0.0% again
+        # on top of v16): rescuing a dying tile drags a unit across the farm
+        # and displaces a bonus-window watering worth more than the tile.
+        # Raising CARE's priority is noise (50.0% / 53.8%). Both deleted.
         #
         # 0 keeps v14's ordering exactly, so test_policy.py's byte-identical
         # v8 streams are unaffected.
         self.urgent_feed_prio = urgent_feed_prio
-        self.urgent_water_prio = urgent_water_prio
-        # Who gets the tiles beside the shed. Measured at day 18 over 120
-        # cohort player-episodes against 8 of ours, as mean Manhattan
-        # distance to the nearest shed-access tile:
-        #
-        #             ours   cohort
-        #   PASTURE   2.81     1.29
-        #   WHEAT     2.11     4.84
-        #   STRAW     5.47     4.47
-        #
-        # We hand the best ground to feed wheat and push the herd out; they
-        # do the opposite. Animals are the highest-frequency job on the farm
-        # -- FEED every day, CARE every day, and FEED needs a wheat PICKUP at
-        # the shed first -- so every step between shed and pasture is paid
-        # twice a day, all season.
-        #
-        # BUILD_PASTURE and PLANT are both prio 3 in v15, and the pasture
-        # reservation is recomputed from *currently* empty tiles, so each
-        # near tile a crop takes shifts the herd one ring further out.
-        # pasture_prio=2 builds the pens before crops can claim the ground;
-        # wheat_far hands wheat the far end of the free list instead of the
-        # near end. Defaults reproduce v15 exactly.
-        self.pasture_prio = pasture_prio
-        self.wheat_far = wheat_far
         # How many pens may exist before the farm has opened up. v15 builds
         # all 16 by day 2, when only NW is unlocked, so they can only spread
         # *away* from the shed inside one quadrant -- and a pen never moves
-        # again. That is the whole of the 2.81-vs-1.29 gap: pasture_prio and
-        # tile-ordering knobs cannot touch it, because by the time any other
-        # quadrant exists the pens are already placed.
+        # again. Measured at day 18, our pens sat a mean 2.81 tiles from shed
+        # access against the cohort's 1.29.
         #
-        # Capping the early build lets the rest ring the shed from all four
-        # quadrants once land is bought. The cost is delayed production
-        # (a cow first yields 8 days after placement), so this is a trade,
-        # not a free win. 99 keeps v15's build-everything-upfront exactly.
+        # No tile-ordering knob can reach this, and one was tried: giving
+        # BUILD_PASTURE priority over PLANT scored 52.5% and left the distance
+        # at 2.81 to the decimal, because the pens were already placed before
+        # any other quadrant existed. Capping the early build lets the rest
+        # ring the shed once land is bought: 2.81 -> 1.88, same 16 pens.
+        #
+        # The cost is delayed production (a cow first yields 8 days after
+        # placement), so this is a trade. 99 keeps v15's build-everything-
+        # upfront exactly, and it is threshold-sensitive: 10 and 15 both score
+        # 0.0%, 11/12/13 win 83.8/85.0/71.2 on unseen seeds.
         self.pasture_cap_before_land = pasture_cap_before_land
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
