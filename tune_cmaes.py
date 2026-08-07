@@ -117,6 +117,11 @@ def to_policy_kwargs(knobs):
         "hires_per_turn": knobs["hires_per_turn"],
         "wheat_buffer_mult": knobs["wheat_buffer_mult"] / 10.0,
         "strawberry_tiles": knobs["strawberry_tiles"],
+        # Not searched: both were measured after this space was defined and
+        # both shipped. Omitting them made every candidate a v13-era agent,
+        # so the search was exploring around a weaker base than the incumbent.
+        "haul_threshold": 8,
+        "urgent_feed_prio": -1,
     }
 
 
@@ -136,6 +141,50 @@ def duel_fitness(knobs, seeds, baseline_path, workdir, workers=10):
     result = rollout.duel(str(candidate), str(baseline_path), list(seeds), workers=workers)
     decided = result["wins_a"] + result["wins_b"]
     return (result["wins_a"] / decided) if decided else 0.5, result
+
+
+def pool_fitness(knobs, seeds, opponents, workdir, workers=10):
+    """Mean score across a mixed opponent pool.
+
+    A pool member is either an agent module, scored by win rate over `seeds`
+    in both seats, or a `.txt` list of replay tapes, scored by our share of
+    the two-player bank. Tapes are in the pool because they are the only
+    member that is not saturated: we win 0/200 against them, so they still
+    have a gradient where `field_proxy_v2` and `seb_proxy` sit flat at 100%
+    and contribute nothing but a constant.
+
+    Mean, not minimum. The minimum is the right aggregate when every member
+    discriminates -- NOTES records two v13 siblings that beat field_proxy
+    97.5% and 88.8% while LOSING to v12 -- but here it would be pinned by
+    whichever single axis is lowest and the rest would stop mattering.
+
+    **No pool member reproduces the real leaderboard ordering**
+    (`opponent_check.py`), so a win here is a hypothesis. The leaderboard is
+    the gate.
+    """
+    import statistics
+
+    import tape_gate
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    tag = "_".join(str(knobs[name]) for name, _, _ in KNOB_SPACE)
+    candidate = write_agent_module(knobs, workdir / f"cand_{tag}.py")
+    agents = [o for o in opponents if not o.endswith(".txt")]
+    tapes = [o for o in opponents if o.endswith(".txt")]
+
+    scores = {}
+    if agents:
+        results = rollout.duel_many(
+            [(str(candidate), o, list(seeds)) for o in agents], workers=workers)
+        for o, r in zip(agents, results):
+            decided = r["wins_a"] + r["wins_b"]
+            scores[o] = (r["wins_a"] / decided) if decided else 0.5
+    for o in tapes:
+        rows = tape_gate.run(str(candidate), o, None, workers)
+        ours = statistics.fmean(r["ours"] for r in rows)
+        theirs = statistics.fmean(r["theirs"] for r in rows)
+        scores[o] = ours / (ours + theirs) if (ours + theirs) else 0.0
+    return statistics.fmean(scores.values()), scores
 
 
 def search(objective, generations=20, popsize=12, seed=0, initial=None, sigma=3.0,
@@ -219,7 +268,9 @@ def main(argv=None):
     parser.add_argument("--popsize", type=int, default=12)
     parser.add_argument("--seeds", default="201-260")
     # See the module docstring: main_v10.py is v8 in disguise.
-    parser.add_argument("--baseline", default="field_proxy.py")
+    parser.add_argument("--baseline", default="versions/frozen_v15.py",
+                        help="comma-separated opponent pool; fitness is the "
+                             "worst win rate across it")
     parser.add_argument("--out", default="runs/cmaes_v1")
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)
@@ -234,8 +285,10 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="cmaes_", dir=out))
 
+    opponents = [o for o in args.baseline.split(",") if o]
+
     def objective(knobs):
-        score, _ = duel_fitness(knobs, seeds, args.baseline, workdir, args.workers)
+        score, _ = pool_fitness(knobs, seeds, opponents, workdir, args.workers)
         return score
 
     def record(entry, scored):
