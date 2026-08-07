@@ -412,7 +412,42 @@ productive-action share (38.9%) beats ours (33.9%).
 **Add a field-proxy duel to every future gate.** Beating the previous
 version is necessary and nowhere near sufficient.
 
-## ⚠️ We are not losing to waste. We are losing to idleness. (2026-08-07)
+## ⚠️ The idling is mostly correct. Stop trying to fill it. (2026-08-07)
+
+v14 idles **15.9%** of unit-actions. Instrumented breakdown of why:
+
+| Cause | Share of PASSes |
+|---|---|
+| **no job existed at all** | **62.2%** |
+| FEED pending, unit carries no wheat | ~21% |
+| PLANT job queued, seeds not bought yet | ~18% |
+| PLACE pending, unit carries no animal | 6.8% |
+
+**Every attempt to convert idle time into work has lost money**, across six
+independent levers now:
+
+| Lever | Result vs frozen v13 |
+|---|---|
+| Fertilise crops (6 variants) | 0/80, best $81,390 vs $108,661 |
+| Seed buffer 2 / 5 / 10 | 3.8% / 2.5% / **0.0%** — monotonic |
+| Carrier sizing to shortfall | no-op (`ceil(16/8)` = the old hardcoded 2) |
+| 4 carriers × 4 wheat | PASS 18.2% → 17.9%, bank down |
+| 4th land quadrant | 0.0% (three separate regimes) |
+| Hand ceiling 8 / 14 / 16 / 20 | 17.5% / 40% / 0% / 0% (bankrupt) |
+| **Mid-season hauling ≥8** | **88.8% — the one that won** |
+
+The farm is **capital- and tile-constrained, not labour-constrained.** Idle
+hands are cheap; everything that would occupy them (seeds, fertilizer, land,
+more hands) costs cash the early game needs more. The seed buffer is the
+cleanest demonstration: it provably removes the 18% seed-blocked idling and
+still loses, because $80–100 per seed bought a turn early starves the animal
+and hire ramp.
+
+**Do not treat PASS% as a defect metric.** It is a symptom of a farm that is
+correctly sized to its capital. The field idles 5.1% because it runs a bigger
+operation, not because its scheduler is better.
+
+## We are not losing to waste either (2026-08-07)
 
 Built `audit.py` (counters over `(obs, action)` streams) and `diff_field.py`,
 and compared v13 against the field's **recorded archive episodes** — not
