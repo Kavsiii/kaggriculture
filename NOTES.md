@@ -114,6 +114,36 @@ lever was two knobs away.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
 
+## ES over the knob space against a mixed pool — overfit, not shipped (2026-08-07)
+
+First run of `tune_cmaes.pool_fitness`: opponents `frozen_v15`, `frozen_v14`
+and 12 real tapes, fitness = mean of win rates and tape bank share, 15
+generations x popsize 10 on dev seeds 201-220. It converged and beat v15's
+baseline 0.5825 -> **0.6657**.
+
+Best knobs: melon 16 -> 14, wheat 23 -> 22, hires_per_turn 7 -> 8,
+strawberry 39 -> 38 (cows 7, sheep 9, 3 quadrants unchanged).
+
+It does not survive contact with anything it was not selected on:
+
+| Measure | Result |
+|---|---|
+| fitness seeds 201–220 (selected on) | **70.0%** vs frozen v15 |
+| unseen dev 261–300 | **48.8%** |
+| holdout 31–50 | 57.5%, seat split $1,703 |
+| 200 tape games, bank share | 0.4212 against v15's **0.4215** |
+
+**The fitness breakdown showed it before the validation did**: vs frozen_v15
+70.0%, vs frozen_v14 87.5%, tapes 0.422 — every point of gain came from the
+head-to-head axis and the tape axis never moved. That is the v16 signature,
+and it is what to look for in any future candidate.
+
+Cause is the fitness sample: 20 seeds is 40 games per opponent, and 15
+generations of selection on 40 games finds seed noise. NOTES already recorded
+this for PPO — "20-game duels are too noisy to rank with; use the 40-game
+holdout" — and the knob search inherited the same mistake. A rerun needs
+40–60 fitness seeds, which triples cost per evaluation.
+
 ## ⚠️ v16 is a regression, and every simulated gate said it was an improvement
 
 **This is the most important finding in this file. Read it before trusting any
