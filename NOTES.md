@@ -496,7 +496,34 @@ therefore *what kind* of work: the field's `PICKUP` at 4.6% against our
 records mid-season hauling as net-negative, measured under the old routing —
 that verdict is now the last untested one on the list.
 
-## Current: v13 — CMA-ES optimised against the field (2026-08-07)
+## Current: v14 — v13 + mid-season hauling (2026-08-07)
+
+`haul_threshold=8`: a unit carrying 8+ units of produce walks it to the shed
+mid-season, instead of holding it for the end-of-day auto-drop.
+
+**"Mid-season hauling is net-negative" was measured under the old routing and
+is now false** — the third verdict to reverse this way, after strawberry
+(0–20 → our biggest lever) and land (10/10 losses → 10/10 wins). It is
+**threshold-sensitive, not monotone**, which is why the original test missed
+it: `>=2`, `>=4`, `>=6` all still lose; `>=8` wins; `>=10`, `>=12` are neutral.
+
+| Comparison | Result |
+|---|---|
+| vs frozen v13, dev 201–240 | **88.8%** — $112,812 vs $109,243 |
+| vs frozen v13, dev 261–300 (unseen) | **82.5%** — $109,004 vs $105,875 |
+| vs frozen v13, **holdout 31–50** | **85.0%** — $106,569 vs $103,630, seat split 0.9% |
+| vs `field_proxy`, holdout | **100%** — $118,446 vs $107,317 |
+| vs **real field tapes** | still 0/28, but our median rises **$107,456 → $112,251** |
+
+Waste is equal or better on every Class A counter: crop deaths 32.2 → 31.2,
+animals lost 2.7 → 1.8, PASS 18.0% → 16.0%, hour-23 plantings 0.
+
+**On the tape gate.** Win count stayed 0/28 because we remain ~19% behind in
+absolute bank; that metric has no resolution at this deficit. The
+field-measured *median* improving by $4,795 is the real signal, and it is
+evidence against the field rather than against our own lineage.
+
+## Previous: v13 — CMA-ES optimised against the field (2026-08-07)
 
 ```
 strawberry 39, melon 16, wheat 23, cows 7, sheep 9,

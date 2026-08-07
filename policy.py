@@ -14,7 +14,8 @@ class HeuristicPolicy:
                  hand_ramp=((0, 4), (6, 6), (9, 12)), hires_per_turn=4,
                  land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
-                 strawberry_tiles=0, strawberry_plant_until=17):
+                 strawberry_tiles=0, strawberry_plant_until=17,
+                 haul_threshold=0):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -41,6 +42,10 @@ class HeuristicPolicy:
         # later than 17 cannot return its $100 seed by day 29.
         self.strawberry_tiles = strawberry_tiles
         self.strawberry_plant_until = strawberry_plant_until
+        # Mid-season hauling: 0 keeps v13's final-day-only rule. The field
+        # DROPs 1.1% of actions against our 0.2%; that verdict predates the
+        # current routing, so it is a knob rather than a constant.
+        self.haul_threshold = haul_threshold
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
         # Seed costs are engine facts, not knobs -- carry every crop main.py

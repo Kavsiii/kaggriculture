@@ -87,10 +87,27 @@ def _build_policy():
     #
     # HeuristicPolicy's own constructor defaults stay at v8 so
     # test_policy.py keeps proving the refactor reproduces v8 byte-for-byte.
+    # v14 = v13 + mid-season hauling once a unit carries 8+ units of produce.
+    #
+    # "Mid-season hauling is net-negative" was measured under the OLD routing
+    # and is now false at the right threshold -- the same reversal shape as
+    # strawberry (0-20 -> our biggest lever) and land (10/10 losses -> 10/10
+    # wins). It is threshold-sensitive, not monotone: >=2 and >=4 and >=6 all
+    # still lose; >=8 wins; >=10 and >=12 are neutral.
+    #
+    #   vs frozen v13, dev 201-240   88.8%   $112,812 vs $109,243
+    #   vs frozen v13, dev 261-300   82.5%   $109,004 vs $105,875
+    #   vs frozen v13, HOLDOUT 31-50 85.0%   $106,569 vs $103,630, split 0.9%
+    #   vs field_proxy, HOLDOUT      100%    $118,446 vs $107,317
+    #   vs REAL field tapes          still 0/28, but our median rises
+    #                                $107,456 -> $112,251
+    #
+    # Waste is equal or better on every Class A counter: crop deaths
+    # 32.2 -> 31.2, animals lost 2.7 -> 1.8, PASS 18.0% -> 16.0%.
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
-        hires_per_turn=7, wheat_buffer_mult=1.3,
+        hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
     )
 
 
@@ -317,10 +334,17 @@ def agent_with_policy(obs, pol):
     # Final-day haul: inventory still held at game end is never sold. Mid-season
     # hauling measured net-negative (end-of-day auto-drop banks everything).
     # A haul-eligible unit may still take urgent (prio<=1) jobs, as before.
+    # haul_threshold: also haul mid-season once a unit carries this much
+    # produce. 0 keeps the final-day-only rule byte-identical to v13. The
+    # field DROPs 1.1% of its actions against our 0.2%, so the "mid-season
+    # hauling is net-negative" verdict -- measured under the old routing --
+    # is worth re-testing rather than inherited.
+    haul_threshold = getattr(pol, "haul_threshold", 0)
     hauling = {
         ui for ui in free
-        if day == pol.last_day and hour >= 8
-        and sum(n for i, n in invs[ui].items() if i != "WHEAT") >= 1
+        if sum(n for i, n in invs[ui].items() if i != "WHEAT")
+        >= (1 if (day == pol.last_day and hour >= 8)
+            else (haul_threshold if haul_threshold else 10 ** 9))
     }
 
     def eligible(ui, j):
