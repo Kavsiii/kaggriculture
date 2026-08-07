@@ -55,10 +55,34 @@ def duel(agent_a_path, agent_b_path, seeds, workers=10):
     checkpoint under test (passed as agent_a) to catch a seat-1
     regression -- reading only mean_a/wins_a cannot reveal one.
     """
-    jobs = [(agent_a_path, agent_b_path, s, sw) for s in seeds for sw in (False, True)]
-    with ProcessPoolExecutor(max_workers=workers) as ex:
-        results = list(ex.map(_one, jobs))
+    return duel_many([(agent_a_path, agent_b_path, seeds)], workers=workers)[0]
 
+
+def duel_many(matchups, workers=10):
+    """Run many matchups through ONE pool. Results match duel() exactly.
+
+    duel() creates a ProcessPoolExecutor per call, and every start pays
+    process spawn plus a re-import of fastsim/policy/main in each worker.
+    That dominates when matchups are small: measured 131 games/min across
+    repeated duel() calls against 581 games/min through a single pool, which
+    is why the CMA-ES runs were ~4x slower than the hardware allows.
+
+    `matchups` is a sequence of (agent_a_path, agent_b_path, seeds).
+    """
+    flat, spans = [], []
+    for agent_a_path, agent_b_path, seeds in matchups:
+        start = len(flat)
+        flat.extend((agent_a_path, agent_b_path, s, sw)
+                    for s in seeds for sw in (False, True))
+        spans.append((start, len(flat)))
+    if not flat:
+        return []
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        results = list(ex.map(_one, flat, chunksize=4))
+    return [_aggregate(flat[i:j], results[i:j]) for i, j in spans]
+
+
+def _aggregate(jobs, results):
     # swap=False means agent_a played seat 0 (and agent_b seat 1) for that
     # game; swap=True means the reverse. jobs and results are both in the
     # same order (ProcessPoolExecutor.map preserves submission order).

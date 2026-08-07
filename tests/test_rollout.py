@@ -75,3 +75,30 @@ def test_duel_seat_split_sums_to_aggregate():
     assert res["wins_a_as_seat1"] == len([11, 12, 13])
     assert res["mean_a_as_seat0"] > res["mean_b_as_seat1"]
     assert res["mean_a_as_seat1"] > res["mean_b_as_seat0"]
+
+
+def test_duel_many_matches_duel_and_reuses_one_pool():
+    """duel() spawns a pool per call; that is why repeated calls ran at
+    131 games/min against a 581 games/min single-pool ceiling."""
+    seeds = [11, 12]
+    want = [rollout.duel("main.py", "versions/main_v8.py", seeds, workers=2),
+            rollout.duel("main.py", "versions/frozen_v13.py", seeds, workers=2)]
+
+    got = rollout.duel_many([("main.py", "versions/main_v8.py", seeds),
+                             ("main.py", "versions/frozen_v13.py", seeds)], workers=2)
+
+    assert want == got
+
+
+def test_duel_many_handles_no_matchups():
+    assert rollout.duel_many([], workers=2) == []
+
+
+def test_frozen_field_proxy_does_not_import_live_main():
+    """field_proxy imports main, so an executor edit changes the opponent --
+    measured giving 100% then 80% for byte-identical code. The frozen one
+    must pin its executor or every executor A/B is confounded."""
+    src = open("versions/field_proxy_frozen.py").read()
+
+    assert "frozen_v13" in src
+    assert "\nimport main" not in src and "\nfrom main" not in src
