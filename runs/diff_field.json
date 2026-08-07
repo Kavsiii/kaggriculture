@@ -1,0 +1,208 @@
+{
+  "counters": [
+    {
+      "counter": "pass",
+      "delta": 129.2186281318694,
+      "field_per_1k": 50.89019291292163,
+      "ours_per_1k": 180.10882104479103
+    },
+    {
+      "counter": "moving",
+      "delta": -88.51343113580668,
+      "field_per_1k": 560.3861886320143,
+      "ours_per_1k": 471.8727574962076
+    },
+    {
+      "counter": "market_orders",
+      "delta": -73.09339772045236,
+      "field_per_1k": 144.17225210190736,
+      "ours_per_1k": 71.078854381455
+    },
+    {
+      "counter": "productive",
+      "delta": -40.70519699606274,
+      "field_per_1k": 388.72361845506407,
+      "ours_per_1k": 348.01842145900133
+    },
+    {
+      "counter": "market_orders_wasted",
+      "delta": -24.20250344092374,
+      "field_per_1k": 24.229754119919825,
+      "ours_per_1k": 0.027250678996084986
+    },
+    {
+      "counter": "market_orders_partial",
+      "delta": -7.564145587128255,
+      "field_per_1k": 7.564145587128255,
+      "ours_per_1k": 0.0
+    },
+    {
+      "counter": "unsold_value_final",
+      "delta": -5.328446030292645,
+      "field_per_1k": 5.337529589958007,
+      "ours_per_1k": 0.009083559665361661
+    },
+    {
+      "counter": "shed_at_cap_steps",
+      "delta": -1.5327548175984511,
+      "field_per_1k": 1.5509219369291745,
+      "ours_per_1k": 0.018167119330723323
+    },
+    {
+      "counter": "hour23_plantings",
+      "delta": -0.8117398441822288,
+      "field_per_1k": 0.8117398441822288,
+      "ours_per_1k": 0.0
+    },
+    {
+      "counter": "care_voided",
+      "delta": -0.2856961462764269,
+      "field_per_1k": 0.2856961462764269,
+      "ours_per_1k": 0.0
+    },
+    {
+      "counter": "unharvested_yield_final",
+      "delta": -0.26755670841760615,
+      "field_per_1k": 0.26755670841760615,
+      "ours_per_1k": 0.0
+    },
+    {
+      "counter": "animal_lost",
+      "delta": 0.2091294833425875,
+      "field_per_1k": 0.13604578394115566,
+      "ours_per_1k": 0.34517526728374315
+    },
+    {
+      "counter": "pastures_empty_final",
+      "delta": -0.14511550287056604,
+      "field_per_1k": 0.14511550287056604,
+      "ours_per_1k": 0.0
+    },
+    {
+      "counter": "seeds_unplanted_final",
+      "delta": 0.11875063097536331,
+      "field_per_1k": 0.4353465086116981,
+      "ours_per_1k": 0.5540971395870614
+    },
+    {
+      "counter": "crop_died_unwatered",
+      "delta": -0.020468718379955675,
+      "field_per_1k": 4.444162275411085,
+      "ours_per_1k": 4.42369355703113
+    },
+    {
+      "counter": "unit_actions",
+      "delta": 0.0,
+      "field_per_1k": 1000.0,
+      "ours_per_1k": 1000.0
+    }
+  ],
+  "episodes": {
+    "field": 30,
+    "ours": 15
+  },
+  "op_mix": [
+    {
+      "delta": 12.92186281318694,
+      "field_pct": 5.089019291292163,
+      "op": "PASS",
+      "ours_pct": 18.010882104479105
+    },
+    {
+      "delta": -4.447561012298257,
+      "field_pct": 12.633664982722186,
+      "op": "SOUTH",
+      "ours_pct": 8.186103970423929
+    },
+    {
+      "delta": -4.062090633742207,
+      "field_pct": 11.657763225917629,
+      "op": "EAST",
+      "ours_pct": 7.595672592175422
+    },
+    {
+      "delta": -2.9805447597062225,
+      "field_pct": 4.611952075605177,
+      "op": "PICKUP",
+      "ours_pct": 1.6314073158989544
+    },
+    {
+      "delta": -1.455236402223895,
+      "field_pct": 1.455236402223895,
+      "op": "FERTILIZE",
+      "ours_pct": 0.0
+    },
+    {
+      "delta": -1.369126090493781,
+      "field_pct": 16.811177521608606,
+      "op": "NORTH",
+      "ours_pct": 15.442051431114825
+    },
+    {
+      "delta": 1.0274346229535745,
+      "field_pct": 14.93601313295301,
+      "op": "WEST",
+      "ours_pct": 15.963447755906584
+    },
+    {
+      "delta": 0.9787055438898875,
+      "field_pct": 11.575682269606466,
+      "op": "WATER",
+      "ours_pct": 12.554387813496353
+    },
+    {
+      "delta": -0.9257705535192715,
+      "field_pct": 1.0883662715292453,
+      "op": "DROP",
+      "ours_pct": 0.16259571800997374
+    },
+    {
+      "delta": 0.28228737485569155,
+      "field_pct": 4.32580244338228,
+      "op": "COLLECT_FERTILIZER",
+      "ours_pct": 4.608089818237971
+    },
+    {
+      "delta": 0.14669343327361206,
+      "field_pct": 1.7817462836826687,
+      "op": "PLANT",
+      "ours_pct": 1.9284397169562808
+    },
+    {
+      "delta": -0.1425759585024382,
+      "field_pct": 4.190210145387595,
+      "op": "CARE",
+      "ours_pct": 4.047634186885157
+    },
+    {
+      "delta": 0.11725730207081936,
+      "field_pct": 0.34963766472877006,
+      "op": "DIG",
+      "ours_pct": 0.4668949667995894
+    },
+    {
+      "delta": -0.11298671415818401,
+      "field_pct": 0.3655096728552382,
+      "op": "PLACE",
+      "ours_pct": 0.2525229586970542
+    },
+    {
+      "delta": 0.027541334451061966,
+      "field_pct": 0.19046409751761792,
+      "op": "BUILD_PASTURE",
+      "ours_pct": 0.21800543196867989
+    },
+    {
+      "delta": -0.009788024290415365,
+      "field_pct": 4.597894011264591,
+      "op": "HARVEST",
+      "ours_pct": 4.588105986974176
+    },
+    {
+      "delta": 0.003897724253081769,
+      "field_pct": 4.339860507722865,
+      "op": "FEED",
+      "ours_pct": 4.343758231975947
+    }
+  ]
+}

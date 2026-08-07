@@ -412,6 +412,90 @@ productive-action share (38.9%) beats ours (33.9%).
 **Add a field-proxy duel to every future gate.** Beating the previous
 version is necessary and nowhere near sufficient.
 
+## ⚠️ We are not losing to waste. We are losing to idleness. (2026-08-07)
+
+Built `audit.py` (counters over `(obs, action)` streams) and `diff_field.py`,
+and compared v13 against the field's **recorded archive episodes** — not
+re-simulated tapes, which desynchronise against a novel opponent and would
+report our replay artefact as their waste.
+
+**The field wastes MORE than us on nearly every counter, and wins by 27%.**
+Per 1,000 unit-actions, 15 v13 episodes vs 30 field player-episodes:
+
+| Counter | v13 | field |
+|---|---|---|
+| wasted market orders | **0.03** | 24.23 |
+| partial market orders | **0.00** | 7.56 |
+| unsold value at end | **0.01** | 5.34 |
+| shed at cap (overflow risk) | **0.02** | 1.55 |
+| hour-23 plantings | **0.00** | 0.81 |
+| care voided | **0.00** | 0.29 |
+| crops died unwatered | 4.42 | 4.44 |
+| seeds left unplanted | 0.55 | 0.44 |
+| **PASS** | **180.11** | **50.89** |
+| **productive** | **348.02** | **388.72** |
+| market orders issued | 71.08 | **144.17** |
+
+We are the tidier agent by a wide margin and lose anyway. **"No wasted
+effort" is already true of v13 and is not where the money is** — the field
+is simply *busier*, issuing twice the market orders and idling a third as
+much. Optimising our waste further cannot close a gap we are already
+winning on.
+
+### Action-mix gaps (ours − field, percentage points of all unit-actions)
+
+`PASS +12.92` · `SOUTH −4.45` · `EAST −4.06` · `PICKUP −2.98` ·
+**`FERTILIZE −1.46`** · `DROP −0.93`
+
+### Fertilizer: the best-looking lead of the session, and it fails
+
+We `FERTILIZE` **0.00%** of the time; the field does 1.46%. We
+`COLLECT_FERTILIZER` at the same rate they do (4.61% vs 4.33%) and sell
+every unit. The engine makes this look decisive — `bonus = 2 if fertilized
+else 1` when watering (`kaggriculture.py:386`) and `+2 vs +1` on the daily
+refresh for ongoing crops (`:777`), for one unit covering three days.
+
+**Tested six variants; all lose 0/80 against frozen v13.** Bank vs v13's
+$108,661:
+
+| Variant | Bank |
+|---|---|
+| prio-2 jobs + dedicated fetch trips, reserve 20 / 50 / 100 | 64,226 / 60,435 / 60,196 |
+| prio-4 opportunistic, no fetch, reserve 0 / 5 / 10 | **81,390** / 71,730 / 69,164 |
+
+Two distinct failures, both instructive:
+1. **`fertilizer_reserve` is a trap.** Damage scaled monotonically with it
+   because the **shed caps at 100** — reserving fertilizer there keeps the
+   shed full and every other deposit is silently discarded. Never hold
+   inventory in the shed.
+2. **Even at reserve 0 it loses $27k.** Fertilizer revenue (~676 units per
+   episode) exceeds the yield gain, because the doubling mostly races toward
+   a `max_yield` cap (melon 6, strawberry 4) that daily watering already
+   reaches. Doubling the rate of approach to a cap you already hit is worth
+   little.
+
+Code deleted rather than left behind a flag. Finding kept.
+
+### What this means for where to look next
+
+Three executor hypotheses have now been measured and killed:
+
+| Hypothesis | Verdict |
+|---|---|
+| Strategy knobs | Field's own knobs on our executor: $98,326 vs $133,969 |
+| Job assignment | Greedy R2 is **0.14–0.15%** from optimal (Hungarian) |
+| Target thrash | Of abandonments, 22% handoffs, 47–77% job vanished; true waste 30% / **0%** |
+| Waste generally | We are cleaner than the field on 8 of 9 counters |
+
+What survives: **we idle 18% of unit-actions where the field idles 5%**, and
+64% of our idling is "no job existed at all". The farm generates too little
+work for the labour it hires — and the fertilizer result shows that simply
+inventing more work is not automatically profitable. The next candidate is
+therefore *what kind* of work: the field's `PICKUP` at 4.6% against our
+1.6%, and its `DROP` at 1.1% against our 0.2%, i.e. hauling. NOTES already
+records mid-season hauling as net-negative, measured under the old routing —
+that verdict is now the last untested one on the list.
+
 ## Current: v13 — CMA-ES optimised against the field (2026-08-07)
 
 ```
