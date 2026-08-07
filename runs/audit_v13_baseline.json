@@ -1,0 +1,87 @@
+{
+  "animal_lost": {
+    "episodes_affected": 10,
+    "mean": 2.7,
+    "per_1k_actions": 0.3678724708767627,
+    "total": 27
+  },
+  "crop_died_unwatered": {
+    "episodes_affected": 10,
+    "mean": 32.2,
+    "per_1k_actions": 4.387219837863615,
+    "total": 322
+  },
+  "episodes": 10,
+  "market_orders": {
+    "episodes_affected": 10,
+    "mean": 521.6,
+    "per_1k_actions": 71.06751141085905,
+    "total": 5216
+  },
+  "market_orders_wasted": {
+    "episodes_affected": 2,
+    "mean": 0.2,
+    "per_1k_actions": 0.02724981265753798,
+    "total": 2
+  },
+  "moving": {
+    "episodes_affected": 10,
+    "mean": 3465.4,
+    "per_1k_actions": 472.15750391716057,
+    "total": 34654
+  },
+  "op_mix": {
+    "BUILD_PASTURE": 0.21799850126030385,
+    "CARE": 4.02479732951836,
+    "COLLECT_FERTILIZER": 4.583418488997888,
+    "DIG": 0.46188432454526873,
+    "DROP": 0.1607738946794741,
+    "EAST": 7.631310034743511,
+    "FEED": 4.3231827781184,
+    "HARVEST": 4.586143470263642,
+    "NORTH": 15.415219020369236,
+    "PASS": 18.025751072961373,
+    "PICKUP": 1.656788609578309,
+    "PLACE": 0.2547857483479801,
+    "PLANT": 1.929286736153689,
+    "SOUTH": 8.170856325362763,
+    "WATER": 12.559438653859255,
+    "WEST": 15.998365011240548
+  },
+  "pass": {
+    "episodes_affected": 10,
+    "mean": 1323.0,
+    "per_1k_actions": 180.25751072961373,
+    "total": 13230
+  },
+  "productive": {
+    "episodes_affected": 10,
+    "mean": 2551.1,
+    "per_1k_actions": 347.5849853532257,
+    "total": 25511
+  },
+  "seeds_unplanted_final": {
+    "episodes_affected": 10,
+    "mean": 4.4,
+    "per_1k_actions": 0.5994958784658355,
+    "total": 44
+  },
+  "shed_at_cap_steps": {
+    "episodes_affected": 2,
+    "mean": 0.2,
+    "per_1k_actions": 0.02724981265753798,
+    "total": 2
+  },
+  "unit_actions": {
+    "episodes_affected": 10,
+    "mean": 7339.5,
+    "per_1k_actions": 1000.0,
+    "total": 73395
+  },
+  "unsold_value_final": {
+    "episodes_affected": 1,
+    "mean": 0.1,
+    "per_1k_actions": 0.01362490632876899,
+    "total": 1
+  }
+}
