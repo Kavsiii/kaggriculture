@@ -62,6 +62,8 @@ deficit).
 | Operation size | Identical: 7,341 vs 7,354 unit-actions |
 | **4th quadrant** | Rejected in a **fourth** regime: 5.0% vs v14 |
 | Rank-1's whole build on our executor | 8.8% vs v14, tape median $77k — its strength is routing, not constants |
+| **Scheduler ordering** | Recovered from service latency and reproduced; CARE completion 82.5% → 88.8% and the tape gate *fell* $2,464 |
+| Activity metrics generally | PASS%, moves-per-productive and service completion have each shown a gap that carried no money |
 
 ### Where the gap now is
 
@@ -73,9 +75,10 @@ after the ledger fix, and only one is closed:
   now 1.88, and it was invisible to every tile-ordering knob (see v16).
 - **crops died unwatered ~31/episode against their ~20** — still open, and the
   obvious fix (prioritise dying tiles) *loses* 2.5%.
-- **34.8% productive-action share against their 40.7%** — still open, and it
-  is *not* reachable through the moves-per-productive ratio: parking idle
-  units improves that ratio's inputs and buys nothing (see below).
+- **34.8% productive-action share against their 40.7%** — CLOSED as a target.
+  Their scheduler ordering was recovered, reproduced, and verified to move the
+  metric; the bank did not follow, because yield caps absorb the extra work.
+  See "Stage 4" below.
 
 **When a change should move a measurable and the A/B is flat, re-measure the
 measurable before believing the A/B.** `pasture_prio=2` scored 52.5% and left
@@ -103,6 +106,67 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## Stage 4: their scheduler recovered, matched, and worth nothing (2026-08-07)
+
+The productive-share gap (34.8% against 40.7%) was the last hypothesis
+standing. Stage 4 was planned as a reactive reimplementation of the cohort's
+routing, to serve as a better opponent. **That justification died** —
+`tape_gate.py` plays their real recorded episodes, which no reimplementation
+can improve on. So it was re-scoped to the question that was actually left:
+*what does their scheduler order differently?*
+
+**Method (`mine_schedule.py`).** A scheduler's ordering is latent — what a
+unit walks *toward* is not in the action stream. But it has an observable
+shadow: if FEED outranks WATER, animals get served earlier and more
+completely. So measure, per demand type, the share met the same day and the
+mean hour it was met. Definitions come from observations alone and are
+identical on both sides.
+
+| Demand | raised/ep ours | theirs | met% ours | theirs | mean hour ours | theirs |
+|---|---|---|---|---|---|---|
+| WATER | 1290 | 1400 | **73.2** | 65.5 | 11.6 | 12.6 |
+| FEED | 352 | 351 | 89.6 | 91.0 | 10.9 | **6.9** |
+| CARE | 352 | 351 | 82.5 | **92.8** | 12.2 | **8.1** |
+| HARVEST | 819 | 870 | 29.2 | 29.5 | 12.7 | 13.8 |
+
+**They clear the herd at dawn and give the rest of the day to crops.** We
+interleave by distance, finish 17.5% of animal-days with no CARE, and water
+*more* of our crops than they do.
+
+### The engine bug in our own code, and why fixing it loses money
+
+`main.py` gated the CARE job on `fed_today`. **The engine does not.** The
+daily refresh tests `cared_today and fed_today` (`kaggriculture.py:806`) at
+nightfall, so either order banks the bonus. Our gate serialised every CARE
+behind the wheat pipeline — PICKUP at the shed, then a feeding walk — which is
+exactly why our CARE landed at hour 12.2 against their 8.1.
+
+Dropping the gate works, mechanically: **CARE met 82.5% → 88.8%, mean hour
+12.2 → 9.7**, with watering untouched (73.2% → 73.0%). It closes most of the
+distance to their 92.8% / 8.1.
+
+It also **loses $2,464 of tape-gate mean** (106,649 → 104,185) and is 42.5%
+head-to-head. Animal yield caps at `max_held = 6`, so the extra care displaces
+watering and harvesting to bank a bonus that is frequently discarded — the
+same shape as the fertiliser result, where doubling the approach to a cap you
+already reach bought nothing.
+
+A time-gated version (animal work outranks crop work before hour H, H ∈
+{4,6,8,10,12}) scores 55.0/56.2/48.8/37.5/40.0 and barely moves the mechanism
+at all (CARE 82.5% → 82.8%). Both deleted.
+
+### What Stage 4 settles
+
+Their ordering has now been recovered from data, reproduced in our executor,
+and **verified to move the metric it targets** — and the bank does not follow.
+So the productive-share gap is not a defect to be closed: their extra
+productive actions are substantially absorbed by per-animal and per-crop
+yield caps.
+
+Three metrics have now failed the same way — PASS%, moves-per-productive, and
+service completion. **A gap in an activity metric is not evidence of lost
+money.** Only the tape gate has ever been right about that.
 
 ## The knob space is closed, and so is pre-positioning (2026-08-07)
 

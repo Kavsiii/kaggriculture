@@ -304,6 +304,13 @@ def agent_with_policy(obs, pol):
             jobs.append({"prio": 1, "pos": (x, y), "act": ["HARVEST"], "need": None})
         if t.get("fertilizer_available"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["COLLECT_FERTILIZER"], "need": None})
+        # The fed_today gate is deliberate but NOT an engine requirement --
+        # the refresh tests `cared_today and fed_today` at nightfall
+        # (`kaggriculture.py:806`), so either order banks the bonus. Dropping
+        # the gate does raise CARE completion (82.5% -> 88.8%, mean hour
+        # 12.2 -> 9.7, against the cohort's 92.8% / 8.1) and LOSES $2,464 of
+        # tape-gate mean: animal yield caps at max_held 6, so the extra care
+        # displaces watering and harvest for a bonus that is often discarded.
         if not t.get("cared_today") and day <= pol.last_day - 2 and t.get("fed_today"):
             jobs.append({"prio": 2, "pos": (x, y), "act": ["CARE"], "need": None})
 
