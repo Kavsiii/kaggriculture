@@ -141,8 +141,32 @@ and it is what to look for in any future candidate.
 Cause is the fitness sample: 20 seeds is 40 games per opponent, and 15
 generations of selection on 40 games finds seed noise. NOTES already recorded
 this for PPO — "20-game duels are too noisy to rank with; use the 40-game
-holdout" — and the knob search inherited the same mistake. A rerun needs
-40–60 fitness seeds, which triples cost per evaluation.
+holdout" — and the knob search inherited the same mistake.
+
+### Rerun at 60 fitness seeds: the search never beats v15
+
+Same searcher, same pool but 30 tapes, seeds 201–260 (261–300 kept unseen),
+15 generations x popsize 10, ~35 s per evaluation. **v15 baselines at 0.5970
+and the best candidate of the whole run scores 0.5445** — the search never
+found anything better than the incumbent, and best-of-run stopped improving
+after generation 2.
+
+The best candidate (melon 15, wheat 22, cows 6, sheep 7, hires 5, buffer 14,
+strawberry 37) is worse than v15 on **every** component:
+
+| Component | v15 | best found |
+|---|---|---|
+| vs frozen_v15 | 0.500 | **0.467** |
+| vs frozen_v14 | 0.858 | **0.742** |
+| tape share (30 tapes) | 0.433 | **0.425** |
+
+So the 20-seed run's 0.6657 was entirely seed noise, and **v15's knobs are a
+local optimum of this objective**. The knob space is now exhausted with a
+properly sized fitness sample, not just at fixed values.
+
+Acceptance criteria were fixed in advance — fitness above baseline, ≥60% on
+unseen dev, and a tape share strictly above v15's — and the run failed the
+first one, so the rest were never reached. Nothing shipped.
 
 ## ⚠️ v16 is a regression, and every simulated gate said it was an improvement
 
