@@ -3,31 +3,26 @@ import importlib.util
 from concurrent.futures import ProcessPoolExecutor
 
 import fastsim
-import policy_learned
 
 _CACHE = {}
 
 
 def _load(path):
-    """Per-process cache of an agent(obs) callable, keyed by path. Two
-    supported forms, dispatched on file extension (mirrors
-    collector._load_opponent, added for Task 6's checkpoint-vs-checkpoint
-    and checkpoint-vs-v9 duels): .py -- an agent module exposing a
-    module-level agent(obs); .npz -- a policy_learned weight checkpoint
-    (e.g. checkpoints/ckpt_NNN.npz), loaded via policy_learned.make_agent."""
+    """Per-process cache of an agent(obs) callable, keyed by path.
+
+    Agents are .py modules exposing a module-level agent(obs). A .npz branch
+    for policy_learned checkpoints used to live here; the only checkpoint it
+    ever served was v10, which loses 0/28 to real field replays."""
     if path not in _CACHE:
         if path.endswith(".py"):
             spec = importlib.util.spec_from_file_location(f"ag_{abs(hash(path))}", path)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             _CACHE[path] = mod.agent
-        elif path.endswith(".npz"):
-            _CACHE[path] = policy_learned.make_agent(path)
         else:
             raise ValueError(
                 f"agent path {path!r}: unsupported extension -- expected "
-                f"an agent module (.py) or a policy_learned weight "
-                f"checkpoint (.npz)")
+                f"an agent module (.py)")
     return _CACHE[path]
 
 
@@ -47,13 +42,11 @@ def duel(agent_a_path, agent_b_path, seeds, workers=10):
     and mean_a_as_seat0/mean_a_as_seat1 (plus the _b equivalents) -- so a
     caller can check whether agent_a's performance depends on which seat
     it plays, which the aggregate alone cannot show (it deliberately
-    blends both seats together). This matters for Task 6's trained
-    policy: it trains exclusively from seat 0 (see train.py's SEAT BIAS
-    docstring note; fastsim's shared weed-spawn RNG stream makes the two
-    seats genuinely asymmetric, fastsim.py:650-758), so Task 7's ship gate
-    must compare mean_a_as_seat0 against mean_a_as_seat1 for the
-    checkpoint under test (passed as agent_a) to catch a seat-1
-    regression -- reading only mean_a/wins_a cannot reveal one.
+    blends both seats together). fastsim's shared weed-spawn RNG stream walks
+    in player order, so the two seats are genuinely asymmetric
+    (fastsim.py:650-758) and a ship gate must compare mean_a_as_seat0
+    against mean_a_as_seat1 -- reading only mean_a/wins_a cannot reveal a
+    one-sided regression.
     """
     return duel_many([(agent_a_path, agent_b_path, seeds)], workers=workers)[0]
 

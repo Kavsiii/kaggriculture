@@ -42,27 +42,13 @@ CROPS = {
 # Strategic decisions (crop-planting targets, market orders) live behind this
 # policy interface; Phase 2 swaps in a learned policy without touching this file.
 def _build_policy():
-    """Use learned weights when they ship beside this file, else the heuristic.
+    """The shipped strategy. Bundle is main.py + policy.py, nothing else.
 
-    The submission bundle is main.py + policy.py + policy_learned.py +
-    weights.npz. In the repo there is no weights.npz, so the heuristic runs and
-    test_policy.py's byte-identical stream tests still guard v8 behaviour.
-    Any failure here falls back rather than raising: an exception at import
-    forfeits the episode, and the heuristic is a known-good agent.
+    A learned-weights branch used to live here, probing for a weights.npz
+    beside this file. v10 was the only agent that ever used it, it lost 0/28
+    to real field replays, and every version since has been a pure
+    heuristic -- so the branch was dead code guarding a path nothing takes.
     """
-    import os
-    # Kaggle's agent loader execs this source WITHOUT defining __file__, so
-    # referencing it raises NameError at import time and forfeits the episode.
-    # Probe both the module's own directory (when __file__ exists) and cwd.
-    here = os.path.dirname(os.path.abspath(globals().get("__file__", "."))) \
-        if globals().get("__file__") else os.getcwd()
-    for w in (os.path.join(here, "weights.npz"), "weights.npz"):
-        if os.path.exists(w):
-            try:
-                import policy_learned
-                return policy_learned.LearnedPolicy(w)
-            except Exception:
-                break
     # v13, found by CMA-ES (runs/cmaes_v3) optimising against field_proxy.py
     # rather than against our own incumbent. Selected on dev seeds 201-240
     # and 261-300; holdout 31-50 was confirmatory only.

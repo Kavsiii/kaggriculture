@@ -90,7 +90,8 @@ def test_kaggle_loader_resolves_agent_not_a_helper():
     )
 
 
-BUNDLE_FILES = ["main.py", "policy.py", "policy_learned.py", "features.py"]
+# v14 ships a pure heuristic: two files, no weights, no learned head.
+BUNDLE_FILES = ["main.py", "policy.py"]
 
 
 def test_submission_bundle_is_import_complete_in_isolation():

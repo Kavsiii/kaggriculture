@@ -1,18 +1,4 @@
-import numpy as np
-
-import policy_learned
 import rollout
-
-
-def test_duel_accepts_npz_checkpoint_as_either_side():
-    """Task 6's periodic in-training duel passes a checkpoints/ckpt_NNN.npz
-    path as agent_a -- _load must dispatch on extension, not assume every
-    path is a .py agent module."""
-    weights_path = "/tmp/test_rollout_npz_checkpoint.npz"
-    policy_learned.save_weights(weights_path, policy_learned.random_weights(np.random.default_rng(0)))
-    res = rollout.duel(weights_path, "main.py", seeds=[11, 12], workers=2)
-    assert res["games"] == 4
-    assert res["wins_a"] + res["wins_b"] == res["games"]
 
 
 def test_duel_rejects_unsupported_extension():
