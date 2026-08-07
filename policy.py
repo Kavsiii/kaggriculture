@@ -15,7 +15,7 @@ class HeuristicPolicy:
                  land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
                  strawberry_tiles=0, strawberry_plant_until=17,
-                 haul_threshold=0):
+                 haul_threshold=0, urgent_feed_prio=0, urgent_water_prio=0):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -46,6 +46,28 @@ class HeuristicPolicy:
         # DROPs 1.1% of actions against our 0.2%; that verdict predates the
         # current routing, so it is a knob rather than a constant.
         self.haul_threshold = haul_threshold
+        # Priority for a job whose subject dies tonight if it is not done.
+        # An animal escapes at consecutive_unfed >= 2 and a crop weeds at
+        # consecutive_unwatered >= 2 (`kaggriculture.py:761`, `:795`), both
+        # evaluated in the end-of-day refresh -- so anything already at 1 is
+        # on its last day. v14 files those at prio 0, level with a routine
+        # bonus-window watering, and loses 2.0 animals and ~31 crops an
+        # episode where the top cohort loses 0.07 and ~20.
+        #
+        # This only re-orders work that already exists. Every previous
+        # attempt to close a gap by *creating* work (fertiliser, seed
+        # buffers, extra carriers, a 4th quadrant, more hands) lost money;
+        # that finding does not apply to a scheduling change.
+        #
+        # Separate knobs because the two are not the same trade. Feeding a
+        # starving animal is cheap and saves $400-500 plus its production;
+        # rescuing a dying tile can drag a unit across the farm, and the
+        # bonus-window watering it displaces may be worth more than the tile.
+        #
+        # 0 keeps v14's ordering exactly, so test_policy.py's byte-identical
+        # v8 streams are unaffected.
+        self.urgent_feed_prio = urgent_feed_prio
+        self.urgent_water_prio = urgent_water_prio
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
         # Seed costs are engine facts, not knobs -- carry every crop main.py

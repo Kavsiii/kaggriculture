@@ -197,8 +197,12 @@ def download(rows, per_submission, cache_dir=CACHE_DIR):
         url = REPLAY_URL.format(row["episodeId"])
         with urllib.request.urlopen(url, timeout=300) as response:
             raw = response.read()
-        with gzip.open(path, "wb") as fh:
+        # Written aside and renamed: a reader scanning the cache while a
+        # download is in flight must never see a half-written member, which
+        # otherwise surfaces as a JSONDecodeError deep inside a worker pool.
+        with gzip.open(path + ".part", "wb") as fh:
             fh.write(raw)
+        os.replace(path + ".part", path)
         print(f"  [{i}/{len(wanted)}] {row['episodeId']} "
               f"{len(raw) / 1e6:.1f}MB -> {os.path.getsize(path) / 1e6:.1f}MB",
               flush=True)

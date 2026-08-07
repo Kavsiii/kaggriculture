@@ -1,63 +1,157 @@
 # Kaggriculture — Ground Truth & Strategy Notes
 
-## START HERE (handoff, 2026-08-07)
+## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
-**Shipped:** v14, submission id `55311306`. Bundle is `main.py + policy.py`
-(two files, no weights). Best public score to date 878.5 (v10). Rank was
-994/2586 before v13/v14 landed. Entry deadline **2026-09-23**.
+**Shipped:** v15, bundle `main.py + policy.py`, 13.1 KB. Previous v14
+(`55311306`, public **964.5**, our best). Entry deadline **2026-09-23**.
+154 tests green.
 
-**Repo:** 3,265 lines, 147 tests green, tree clean. The PPO/BC stack was
-deleted — v14 is a pure heuristic.
+### Read this before trusting any older number in this file
 
-### The one number that matters
+**A measurement bug invalidated much of the "we are tidier than the field"
+story.** The interpreter applies every unit action *before* running the market
+queue (`kaggriculture.py:912-918`), so a unit that DROPs its load on a
+shed-access tile has already deposited it when that same turn's SELL is
+quoted. Every ledger here clamped SELL against the *observed* shed instead,
+reporting those legal sales as committing nothing. The cohort DROPs ~4× as
+often as we do, so the error fell almost entirely on them.
 
-**v14 loses 0/28 to real field replay tapes: $107k against their $139k.**
-Every other benchmark in this repo is a proxy and several have lied to us.
-Grade any change on the tapes.
+Corrected by `replay_imitation.premarket_shed`, guarded by
+`tests/test_premarket_shed.py` and verified to go red when re-injected:
+
+| Claim in older sections | Corrected |
+|---|---|
+| "field wastes 16.9% of its market orders" | 9.05 per 1k actions, not 24.23 |
+| "field sells 74 wool / 126 milk / 54 melon" | 146 / 213 / 144 — roughly double |
+| "we are cleaner on 8 of 9 counters" | **False.** We lose *more* crops (4.30/1k vs 2.89) and far more animals (0.23/1k vs 0.01) |
+
+### The current field, measured (`episodes/top25`, 271 replays, 2026-08-07)
+
+**Still one shared notebook: 97.3% of 264 player-episodes** carry one of four
+near-identical opening signatures — strawberry 42 standing tiles, melon 12,
+cows 8, sheep 6, 3 quadrants, land bought day 7 and day 11, hands to ~14.
+`runs/strategy_mine_top25.json`.
+
+**The rank-1 agent wins by suppressing the market, not by out-banking it.**
+Over 185 recorded games "Seb (allegedly)" wins **94.6%** — best in the top-25
+— while banking **less** than the notebook ($118,223 mean vs ~$125,000) and
+holding the two-player total to $220,892 against a typical $238,000. Four
+quadrants bought days 4/6/10, 13 cows, almost no wheat.
+
+That is the effect this file kept filing as a trap ("self-play bank inverts
+head-to-head": v8 vs v7, v12 vs v11, v13 vs v11). It is not a trap. It is
+what the leaderboard rewards.
+
+### Grade changes on the tapes. Every proxy is saturated.
+
+v14 beats `field_proxy` (95%), `field_proxy_v2` (the current notebook's
+constants, 100%) and `seb_proxy` (rank 1's constants, 100%). A proxy running
+*our* executor is simply a weak opponent — our productive-action share is
+35.0% against the cohort's 40.7%. Use `tape_gate.py` on `runs/tapes_100.txt`
+and **read the mean/median bank, not the win count** (still 0/200 at a ~20%
+deficit).
 
 ### What is already ruled out — do not re-litigate without new capability
 
 | Hypothesis | Verdict |
 |---|---|
-| Strategy knobs | Field's **own** knobs on our executor bank $98,326 vs their $133,969 |
+| Strategy knobs | Searched to convergence twice; every 2026-08-07 cohort constant loses as a single delta (table under v15) |
 | Job assignment | Greedy is **0.14%** from optimal (Hungarian) |
 | Target thrash | 22% handoffs, 47–77% job vanished, true waste 30%/**0%** |
-| Waste generally | We are cleaner than the field on 8 of 9 counters |
 | Idle time | 62% is "no job exists"; 5 of 6 levers to fill it lost money |
-| **Operation size** | **Identical: 7,341 vs 7,354 unit-actions, 12 vs 12 peak hands** |
+| Operation size | Identical: 7,341 vs 7,354 unit-actions |
+| **4th quadrant** | Rejected in a **fourth** regime: 5.0% vs v14 |
+| Rank-1's whole build on our executor | 8.8% vs v14, tape median $77k — its strength is routing, not constants |
 
-### The remaining gap, stated precisely
+### Where the gap now is
 
-Same labour, same hands, same actions. The field converts **1.11×** more of
-them into productive work (2,861 vs 2,577 per episode) — yet banks **1.27×**
-more. So roughly **11pp is action count and ~16pp is value per action**: they
-pick *better* actions, not more of them.
+Not waste in general, and not the knobs. Two specific leaks, both visible only
+after the ledger fix, and only one is closed:
 
-**Phase 2 should ask which actions, not how many.** The tooling exists:
-`diff_field.py` already computes a per-op action-mix diff from the archive.
-The unexplored cut is *conditional* mix — what they do at a given day/hour,
-crop age, or price, versus what we do in the same state. Nobody has compared
-timing, only totals.
+- **animals lost 1.50/episode against the cohort's 0.07** — fixed in v15, now 0.
+- **crops died unwatered ~31/episode against their ~20** — still open, and the
+  obvious fix (prioritise dying tiles) *loses* 2.5%.
 
 ### Tools you will want
 
 | File | Use |
 |---|---|
+| `tape_gate.py` | The only unsaturated benchmark. Pass a `.txt` tape list, never a directory — "first N of a directory" changes set as the cache grows and produced an $11k phantom here. |
+| `tools/fetch_episodes.py` | leaderboard → team-submissions → episodes → replay, all official CLI. |
+| `mine_conditional.py` | Net revenue per product, spending, per-day capital curve, action mix by phase, routing — ours and theirs through one function. |
+| `ablate.py` | Generates one-delta variants and duels them. Never bundle deltas. |
 | `rollout.duel_many` | 602 games/min, one pool. Never call `duel` in a loop. |
-| `versions/frozen_v13.py`, `versions/field_proxy_frozen.py` | Frozen A/B opponents. **Required** for executor changes — `field_proxy.py` imports `main`. |
-| `audit.py` | 24 waste counters over `(obs, action)` streams; works on ours and the archive. |
-| `diff_field.py` | Us vs field, archive-derived. |
-| `replay_imitation.tape_actions` | Real field opponents. Tapes are usable — they bank 124–163k against novel agents. |
-| `tune_cmaes.py` | Knob search, if capability ever changes. |
+| `versions/frozen_v14.py`, `versions/field_proxy_v2.py`, `versions/seb_proxy.py` | Frozen opponents. `frozen_v14` loads `policy_v14.py` **by path**, so unlike `frozen_v13.py` it cannot drift when `policy.py` changes. |
+| `audit.py`, `diff_field.py` | Waste counters; both now use the corrected shed. |
 
 ### Traps that have already cost time
 
-- `field_proxy.py` imports `main` → executor changes move the opponent. Use the frozen one.
-- Beating our own lineage proves nothing: v11 beat v10 **100%** and lost to the field **5–95**.
-- Self-play bank inverts head-to-head: v13 self-plays *below* v11 and beats it 100%.
+- `field_proxy.py` imports `main` → executor changes move the opponent. Use a frozen one.
+- Beating our own lineage proves nothing: v11 beat v10 **100%** and lost to the field **5–95**. Cows 7→8 repeated this exactly (66%/62% head-to-head, neutral on tapes) and was **not** shipped.
 - Archive `steps[i]["action"]` responds to `steps[i-1]["observation"]` — off-by-one.
+- The market sees the shed **after** this turn's unit actions — see above.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
+- Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## Current: v15 — feed the animal that dies tonight, first (2026-08-07)
+
+`urgent_feed_prio=-1`. An animal already at `consecutive_unfed == 1` escapes
+in tonight's refresh (`kaggriculture.py:795`). v14 filed that FEED at prio 0,
+level with a routine bonus-window watering, so the animal lost the race on
+distance and starved. v15 gives it — and the wheat PICKUP that enables it —
+priority over everything else.
+
+| Comparison | Result |
+|---|---|
+| vs frozen v14, dev 201–240 | **85.0%** — $111,949 vs $109,556 |
+| vs frozen v14, dev 261–300 (unseen) | **83.8%** — $111,052 vs $108,513 |
+| vs frozen v14, **holdout 31–50** | **80.0%** — $108,238 vs $106,115, split $598 |
+| vs NOTEBOOK proxy / SEB proxy, holdout | **100% / 100%** |
+| vs 100 real cohort tapes | still 0/200; mean $99,699 → **$102,133** |
+
+**Animal losses go 1.50/episode → 0.00.** Crop deaths are unchanged (31.25 →
+32.42) — the point is that this only re-orders work that already exists, and
+every previous attempt to close a gap by *creating* work lost money.
+
+**The same urgency applied to watering loses 2.5%** ($103,907 vs $115,788) and
+was rejected: rescuing a dying tile drags a unit across the farm and displaces
+a bonus-window watering worth more than the tile. Both halves looked equally
+obvious; only one is real, which is why `urgent_feed_prio` and
+`urgent_water_prio` are separate knobs.
+
+### Everything else the top-25 does, tested alone and rejected
+
+40 both-seat games on dev 201–240 against frozen v14:
+
+| Delta (v14 → cohort value) | Win % |
+|---|---|
+| strawberry 39 → 42 | 35.0% (tiles saturate ~40; near no-op) |
+| melon 16 → 12 | 55.0% |
+| wheat 23 → 31 | 42.5% |
+| sheep 9 → 6 | 32.5% |
+| cows 7 → 8 | 75.0% (see below) |
+| herd → 8 cows / 6 sheep | 33.8% |
+| **4th quadrant** | **5.0%** |
+| land day 3 → 7 | 5.0% |
+| hand ramp → 14 | 8.8% |
+| rank-1's whole build | 8.8% |
+
+**Cows 7 → 8 is the near-miss worth remembering.** On top of v15 it wins 66.2%
+(dev 201–240) and 62.5% (unseen 261–300) head-to-head, and is neutral to
+negative on the tapes (mean $99,864 vs $102,133, median down $1,843). A herd
+sweep around it (cows 8–12 × sheep 8–10) peaks at exactly 8/9 and falls away
+on both sides, so it is a narrow optimum rather than a trend. Rejected under
+the standing rule that head-to-head against our own lineage is the signal that
+misled v11.
+
+### The wheat mirage, recorded so nobody re-runs it
+
+Gross wheat "revenue" looked like a $27k lever: the cohort sells 780 units an
+episode at ~$40 against our 146, and wheat's glut penalty is logarithmic
+(`above_target 0.20`) so its price *rises* all season, 27 → 52. It is a wash.
+They also **buy** 760 units for feed, netting +$998. Rank 1 nets −$13,163 on
+wheat. Growing feed wheat rather than churning it is already the better play.
 
 
 *Engine: kaggle-environments 1.32.4, source at

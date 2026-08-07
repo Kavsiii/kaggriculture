@@ -95,7 +95,9 @@ def stats_from_pairs(pairs, player):
             elif op == "PLACE" and len(unit_action) > 1 and unit_action[1] in ANIMALS:
                 animals[unit_action[1]] += 1
 
-        ledger = imitation.MarketLedger.from_observation(observation)
+        ledger = imitation.MarketLedger.from_observation(
+            observation,
+            shed=replay_imitation.premarket_shed(observation, action, player))
         for order in (action.get("market") or [])[:10]:
             orders += 1
             committed = replay_imitation.canonical_market_action(order, ledger)
@@ -183,10 +185,59 @@ def mine(replays, players=(0, 1)):
     }
 
 
+def cluster_by_signature(replays):
+    """Group player-episodes by their opening farmer-action sequence.
+
+    "Top N by final bank" cannot answer whether the leaderboard holds N
+    strategies or one lucky notebook -- different seeds give one program
+    different tapes and different banks.  The opening signature can: it is
+    the first 120 farmer ops, which are seed-insensitive for a deterministic
+    opener.  Reported per signature: which teams emit it, how many
+    player-episodes, and the median final bank, so a rare-but-better strategy
+    is visible next to the crowd.
+    """
+    clusters = collections.defaultdict(
+        lambda: {"teams": collections.Counter(), "banks": [], "knobs": None})
+    for replay in replays:
+        names = ((replay.get("info") or {}).get("TeamNames")) or ["?", "?"]
+        rewards = replay.get("rewards") or [0, 0]
+        for player in (0, 1):
+            stats = _episode_stats(replay, player)
+            if not stats["orders"]:
+                continue
+            key = json.dumps(stats["farmer_ops"])
+            entry = clusters[key]
+            entry["teams"][names[player]] += 1
+            entry["banks"].append(float(rewards[player] or 0))
+            if entry["knobs"] is None:
+                entry["knobs"] = {
+                    "quadrants": stats["quadrants"],
+                    "land_days": stats["land_days"],
+                    "cows": stats["animals"].get("COW", 0),
+                    "sheep": stats["animals"].get("SHEEP", 0),
+                    "strawberry_plantings": stats["crops"].get("STRAWBERRY", 0),
+                    "melon_plantings": stats["crops"].get("MELON", 0),
+                    "wheat_plantings": stats["crops"].get("WHEAT", 0),
+                }
+    out = []
+    for index, entry in enumerate(sorted(clusters.values(),
+                                         key=lambda e: -len(e["banks"]))):
+        out.append({
+            "signature": index,
+            "player_episodes": len(entry["banks"]),
+            "teams": dict(entry["teams"].most_common()),
+            "median_bank": float(np.median(entry["banks"])),
+            "knobs": entry["knobs"],
+        })
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Mine field strategy from official replays.")
     parser.add_argument("--source", required=True, help="replay .json or archive .zip")
     parser.add_argument("--limit", type=int, default=60, help="max episodes to read")
+    parser.add_argument("--clusters", action="store_true",
+                        help="also group player-episodes by opening signature")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
 
@@ -197,6 +248,22 @@ def main(argv=None):
             break
     mined = mine(replays)
     mined["episodes_read"] = len(replays)
+    if args.clusters:
+        mined["clusters"] = cluster_by_signature(replays)
+        print(f"{'sig':>3} {'eps':>4} {'median bank':>12}  {'q':>1} "
+              f"{'cow':>3} {'shp':>3} {'straw':>5} {'mel':>4} {'wht':>4}  teams")
+        for entry in mined["clusters"]:
+            knobs = entry["knobs"] or {}
+            teams = ", ".join(list(entry["teams"])[:4])
+            more = len(entry["teams"]) - 4
+            print(f"{entry['signature']:>3} {entry['player_episodes']:>4} "
+                  f"{entry['median_bank']:>12,.0f}  {knobs.get('quadrants', 0):>1} "
+                  f"{knobs.get('cows', 0):>3} {knobs.get('sheep', 0):>3} "
+                  f"{knobs.get('strawberry_plantings', 0):>5} "
+                  f"{knobs.get('melon_plantings', 0):>4} "
+                  f"{knobs.get('wheat_plantings', 0):>4}  {teams}"
+                  + (f" +{more}" if more > 0 else ""))
+        print()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(mined, indent=2, sort_keys=True))
     print(json.dumps({key: mined[key] for key in (

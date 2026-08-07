@@ -90,10 +90,33 @@ def _build_policy():
     #
     # Waste is equal or better on every Class A counter: crop deaths
     # 32.2 -> 31.2, animals lost 2.7 -> 1.8, PASS 18.0% -> 16.0%.
+    #
+    # v15 = v14 + urgent_feed_prio, mined from the 2026-08-07 top-25 cohort.
+    # An animal already at consecutive_unfed == 1 escapes in tonight's refresh
+    # (kaggriculture.py:795); v14 filed that FEED at prio 0, level with a
+    # routine watering, and lost 1.5 animals an episode where the cohort loses
+    # 0.07. Making the last-day feed (and the wheat fetch that enables it)
+    # outrank everything takes animal losses to ZERO.
+    #
+    #   vs frozen v14, dev 201-240      85.0%   $111,949 vs $109,556
+    #   vs frozen v14, dev 261-300      83.8%   $111,052 vs $108,513
+    #   vs frozen v14, HOLDOUT 31-50    80.0%   $108,238 vs $106,115, split $598
+    #   vs NOTEBOOK proxy, HOLDOUT       100%   $116,473 vs $104,351
+    #   vs SEB proxy, HOLDOUT            100%   $111,523 vs  $90,772
+    #   vs 100 real cohort tapes        still 0/200, mean $99,699 -> $102,133
+    #
+    # The same urgency applied to *watering* loses 2.5% and was rejected:
+    # rescuing a dying tile drags a unit across the farm and displaces a
+    # bonus-window watering worth more than the tile. Only the feed half wins.
+    #
+    # cows 7 -> 8 beats this config 66.2%/62.5% head-to-head but is NEUTRAL on
+    # the tapes (mean $99,864, median down $1,843), so it was not shipped --
+    # beating our own lineage is exactly the signal that misled v11.
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
+        urgent_feed_prio=-1,
     )
 
 
@@ -211,14 +234,24 @@ def agent_with_policy(obs, pol):
     # ---------- jobs ----------
     jobs = []  # dict: prio, pos, act, need ("wheat"/animal-name/None)
 
+    # An animal already at consecutive_unfed == 1 escapes in tonight's refresh
+    # unless it is fed today, so it outranks an animal that is merely hungry.
+    starving = [(x, y) for x, y, t in animals
+                if not t.get("fed_today") and t.get("consecutive_unfed", 0) >= 1]
+
     if day <= pol.last_day - 1:
         for x, y in unfed:
-            jobs.append({"prio": 0, "pos": (x, y), "act": ["FEED"], "need": "wheat"})
+            prio = pol.urgent_feed_prio if (x, y) in set(starving) else 0
+            jobs.append({"prio": prio, "pos": (x, y), "act": ["FEED"], "need": "wheat"})
         # fetch wheat for feeders
         if len(unfed) > carried_wheat and shed.get("WHEAT", 0) > 0:
             n = min(FEED_CARRY, shed.get("WHEAT", 0))
+            # The fetch has to outrank the feed it enables, or the carrier
+            # loses the race to a unit that is already holding wheat.
+            fetch_prio = pol.urgent_feed_prio if starving else 0
             for t in shed_access[:2]:
-                jobs.append({"prio": 0, "pos": t, "act": ["PICKUP", "WHEAT", n], "need": "nowheat"})
+                jobs.append({"prio": fetch_prio, "pos": t,
+                             "act": ["PICKUP", "WHEAT", n], "need": "nowheat"})
 
     for x, y, t in plants:
         crop = t["crop"]
@@ -229,9 +262,15 @@ def agent_with_policy(obs, pol):
         ws = (cd["myd"] + 1) // 2
         in_window = ws <= age <= cd["myd"]
         if not t["watered_today"]:
-            if in_window:
-                jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
-            elif t["consecutive_unwatered"] >= 1 and day < pol.last_day:
+            # consecutive_unwatered == 1 means tonight's refresh weeds this
+            # tile unless it is watered today; an in-window watering only
+            # buys a yield bonus. Losing the tile costs the seed and every
+            # remaining yield, so the dying tile goes first.
+            dying = t["consecutive_unwatered"] >= 1 and day < pol.last_day
+            if dying:
+                jobs.append({"prio": pol.urgent_water_prio, "pos": (x, y),
+                             "act": ["WATER"], "need": None})
+            elif in_window:
                 jobs.append({"prio": 0, "pos": (x, y), "act": ["WATER"], "need": None})
         cap = cd["cap"]
         harvestable = t.get("yield_units", 0) > 0 and age >= cd["first"]
