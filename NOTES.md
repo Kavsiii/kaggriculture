@@ -2,9 +2,15 @@
 
 ## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
-**Shipped:** v16, bundle `main.py + policy.py`, 14.5 KB. Previous v15 and
-v14 (`55311306`, public **964.5**). Entry deadline **2026-09-23**.
-154 tests green.
+**Shipped: v15** (`55316402`, public **1017.8**, rank 944/2650 — our best).
+v16 was submitted and is a **regression** (937.2); the repo is reverted to v15.
+Entry deadline **2026-09-23**. 154 tests green.
+
+**Grade on real games, not on simulation.** Fetch any submission's episodes by
+id through `competitions.EpisodeService/ListEpisodes` and its replays by
+episode id; `episodes/ours` holds 14 per version. Every simulated gate we own
+ranked v16 above v15 and the leaderboard, the win rate and our own real
+replays all disagree. See the v16 section.
 
 ### Read this before trusting any older number in this file
 
@@ -107,6 +113,65 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## ⚠️ v16 is a regression, and every simulated gate said it was an improvement
+
+**This is the most important finding in this file. Read it before trusting any
+A/B in this repo.**
+
+| | LB score | real games | win% | our bank | opp bank |
+|---|---|---|---|---|---|
+| v14 (`55311306`) | 947.0 | 37 | 51.4% | $112,951 | $113,306 |
+| **v15 (`55316402`)** | **1017.8** | 32 | **62.5%** | $120,976 | **$111,946** |
+| v16 (`55319646`) | 937.2 | 33 | 48.5% | $120,856 | $116,545 |
+
+Opponent strength was comparable (median rating 953 vs 981), both started at
+600, both played ~32 games.
+
+**The mechanism fired exactly as designed and backfired.** Auditing our own 14
+real replays per version (`episodes/ours`, fetched by submission id):
+
+| | pens mean dist | animals lost | crops died | PASS/1k | productive/1k |
+|---|---|---|---|---|---|
+| v15 | 2.81 | 0.00 | 31.6 | 153 | 352 |
+| v16 | **1.88** | 0.00 | **35.1** | **173** | 348 |
+
+The herd did ring the shed. Doing so took the shed-adjacent ground the crops
+needed, pushing them outward: **+11% crop deaths, +13% idling.**
+
+### What the gates said, and why they were wrong
+
+All three ranked v16 above v15:
+
+| Gate | v15 | v16 | verdict |
+|---|---|---|---|
+| holdout 31–50 vs frozen v15 | — | 85.0% | v16 |
+| tape gate, our mean | $102,133 | $106,649 | v16 |
+| tape gate, **margin** (ours − theirs) | −$38,008 | −$34,532 | v16 |
+
+Even the margin — the market-denial measure — pointed the wrong way. The
+common cause is that **we own no opponent that behaves like the real field**:
+
+- The holdout duel is our executor against our executor. Two of our variants
+  split a shared market between two *similar* production profiles. The
+  notebook's profile is different (42 strawberry / 12 melon against our 39/16),
+  so prices move differently and a change that helps against ourselves can hurt
+  against them.
+- The tape gate is open-loop *and* mistuned: the tape's sell schedule was
+  recorded against a different opponent shaping a different market.
+- `field_proxy_v2` and `seb_proxy` are saturated at 100%.
+
+**No submission was spent reverting.** The leaderboard scores our best *active*
+submission and v15 holds 1017.8 (rank 944/2650, up from 994); re-uploading the
+same code would only start a third agent at 600. The repo baseline is reverted
+to v15 and `versions/frozen_v16.py` is kept as the rejected variant.
+
+### The one thing this unlocks
+
+We now have a **validation criterion for a simulated opponent that we have
+never had**: a candidate opponent is faithful if its ranking of v14 / v15 / v16
+reproduces the real one (v15 > v14 > v16). Every opponent we own fails it.
+That test is the gate on any future opponent, and on any RL training partner.
 
 ## Their strategy is a schedule, not a policy (2026-08-07)
 

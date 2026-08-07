@@ -132,11 +132,26 @@ def _build_policy():
     # Threshold-sensitive, not monotone -- 10 scores 0.0% and 15 scores 0.0%,
     # while 11/12/13 win 83.8/85.0/71.2 on unseen seeds. It is a plateau with
     # cliffs on both sides, the same shape as haul_threshold.
+    # REVERTED to v15. v16 shipped `pasture_cap_before_land=11` and it is a
+    # regression on the real leaderboard, which every simulated gate missed.
+    #
+    #                     LB score   real games   win%   our bank   opp bank
+    #   v15 (55316402)     1017.8        32      62.5%   $120,976   $111,946
+    #   v16 (55319646)      937.2        33      48.5%   $120,856   $116,545
+    #
+    # Auditing our own 14 real games per version shows the mechanism firing
+    # and backfiring: pens did move to a mean 1.88 tiles from shed access
+    # (from 2.81), and they took the shed-adjacent ground the crops needed --
+    # crop deaths 31.6 -> 35.1, PASS 153 -> 173 per 1k actions.
+    #
+    # Not resubmitted: the leaderboard already scores our best ACTIVE
+    # submission, v15 holds 1017.8, and re-uploading the same code would only
+    # start a third agent at 600.
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
-        urgent_feed_prio=-1, pasture_cap_before_land=11,
+        urgent_feed_prio=-1,
     )
 
 
