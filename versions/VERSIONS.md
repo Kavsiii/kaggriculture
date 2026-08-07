@@ -15,6 +15,39 @@ rather than the win count.
 
 ---
 
+## v16 — 2026-08-07
+
+v15 + `pasture_cap_before_land=11`. v15 built all 16 pens by day 2, when only
+NW is unlocked, so the herd could only spread *away* from the shed and a pen
+never moves again: mean distance to shed access 2.81 against the cohort's
+1.29. Holding five pens back until land is bought lets them ring the shed —
+**2.81 → 1.88, same 16 pens**. Animals carry the highest-frequency job on the
+farm (FEED and CARE daily, FEED preceded by a wheat PICKUP at the shed), so
+the saving is paid twice a day all season.
+
+| Comparison | Result |
+|---|---|
+| vs frozen v15, dev 201–240 | 95.0% — $115,582 vs $112,786 |
+| vs frozen v15, dev 261–300 (unseen) | 83.8% — $112,826 vs $110,222 |
+| vs frozen v15, **holdout 31–50** | 85.0% — $113,696 vs $111,278, split $954 |
+| vs frozen v14, **holdout 31–50** | 97.5% — $114,964 vs $108,733 |
+| vs 100 real cohort tapes | mean $102,133 → $106,649 |
+
+Threshold-sensitive: cap 10 and cap 15 both score 0.0%; 11/12/13 win
+83.8/85.0/71.2 on unseen seeds.
+
+**`pasture_prio=2` was a vacuous test** — 52.5%, and pasture distance stayed
+at 2.81 to the decimal. It never changed anything, because the pens were
+already placed before any other quadrant existed. Re-measure the thing a
+change is supposed to move before believing a flat A/B.
+
+**`wheat_far` reproduces the cohort's crop layout and loses 2.5%** (wheat
+2.11 → 5.33, strawberry 5.50 → 4.40, against their 4.84 / 4.47). They buy
+~760 wheat an episode; we grow ours, so near-shed wheat is short-hauled for
+us and free for them.
+
+---
+
 ## v15 — 2026-08-07
 
 v14 + `urgent_feed_prio=-1`. An animal at `consecutive_unfed == 1` escapes in
