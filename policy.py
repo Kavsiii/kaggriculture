@@ -15,7 +15,9 @@ class HeuristicPolicy:
                  land_quadrants=3, land_day=3, wheat_buffer_mult=1.5,
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
                  strawberry_tiles=0, strawberry_plant_until=17,
-                 haul_threshold=0, urgent_feed_prio=0, urgent_water_prio=0):
+                 haul_threshold=0, urgent_feed_prio=0, urgent_water_prio=0,
+                 pasture_prio=3, wheat_far=False,
+                 pasture_cap_before_land=99):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -68,6 +70,41 @@ class HeuristicPolicy:
         # v8 streams are unaffected.
         self.urgent_feed_prio = urgent_feed_prio
         self.urgent_water_prio = urgent_water_prio
+        # Who gets the tiles beside the shed. Measured at day 18 over 120
+        # cohort player-episodes against 8 of ours, as mean Manhattan
+        # distance to the nearest shed-access tile:
+        #
+        #             ours   cohort
+        #   PASTURE   2.81     1.29
+        #   WHEAT     2.11     4.84
+        #   STRAW     5.47     4.47
+        #
+        # We hand the best ground to feed wheat and push the herd out; they
+        # do the opposite. Animals are the highest-frequency job on the farm
+        # -- FEED every day, CARE every day, and FEED needs a wheat PICKUP at
+        # the shed first -- so every step between shed and pasture is paid
+        # twice a day, all season.
+        #
+        # BUILD_PASTURE and PLANT are both prio 3 in v15, and the pasture
+        # reservation is recomputed from *currently* empty tiles, so each
+        # near tile a crop takes shifts the herd one ring further out.
+        # pasture_prio=2 builds the pens before crops can claim the ground;
+        # wheat_far hands wheat the far end of the free list instead of the
+        # near end. Defaults reproduce v15 exactly.
+        self.pasture_prio = pasture_prio
+        self.wheat_far = wheat_far
+        # How many pens may exist before the farm has opened up. v15 builds
+        # all 16 by day 2, when only NW is unlocked, so they can only spread
+        # *away* from the shed inside one quadrant -- and a pen never moves
+        # again. That is the whole of the 2.81-vs-1.29 gap: pasture_prio and
+        # tile-ordering knobs cannot touch it, because by the time any other
+        # quadrant exists the pens are already placed.
+        #
+        # Capping the early build lets the rest ring the shed from all four
+        # quadrants once land is bought. The cost is delayed production
+        # (a cow first yields 8 days after placement), so this is a trade,
+        # not a free win. 99 keeps v15's build-everything-upfront exactly.
+        self.pasture_cap_before_land = pasture_cap_before_land
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
         # Seed costs are engine facts, not knobs -- carry every crop main.py

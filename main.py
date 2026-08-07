@@ -112,11 +112,31 @@ def _build_policy():
     # cows 7 -> 8 beats this config 66.2%/62.5% head-to-head but is NEUTRAL on
     # the tapes (mean $99,864, median down $1,843), so it was not shipped --
     # beating our own lineage is exactly the signal that misled v11.
+    # v16 = v15 + pasture_cap_before_land=11, mined from the same cohort.
+    # At day 18 their pens sit a mean 1.29 tiles from shed access; ours sat
+    # 2.81. Not a tile-ordering bug -- v15 builds all 16 pens by day 2, when
+    # only NW is unlocked, so they can only spread away from the shed, and a
+    # pen never moves. Capping the pre-land build at 11 lets the last five
+    # ring the shed from the other quadrants: 2.81 -> 1.88, same pen count.
+    # Animals are the highest-frequency job on the farm (FEED and CARE daily,
+    # and FEED needs a wheat PICKUP at the shed first), so every tile saved
+    # is paid back twice a day all season.
+    #
+    #   vs frozen v15, dev 201-240      95.0%   $115,582 vs $112,786
+    #   vs frozen v15, dev 261-300      83.8%   $112,826 vs $110,222
+    #   vs frozen v15, HOLDOUT 31-50    85.0%   $113,696 vs $111,278, split $954
+    #   vs frozen v14, HOLDOUT 31-50    97.5%   $114,964 vs $108,733
+    #   vs NOTEBOOK / SEB proxy         100% / 100% on holdout
+    #   vs 100 real cohort tapes        mean $102,133 -> $106,649
+    #
+    # Threshold-sensitive, not monotone -- 10 scores 0.0% and 15 scores 0.0%,
+    # while 11/12/13 win 83.8/85.0/71.2 on unseen seeds. It is a plateau with
+    # cliffs on both sides, the same shape as haul_threshold.
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
-        urgent_feed_prio=-1,
+        urgent_feed_prio=-1, pasture_cap_before_land=11,
     )
 
 
@@ -307,11 +327,19 @@ def agent_with_policy(obs, pol):
 
     # build all pasture upfront (herd assembly first; pens fill as animals arrive)
     want_past = pol.targets["SHEEP"] + pol.targets["COW"] - struct_count["PASTURE"]
+    # A pen built while only NW exists can never sit on the shed's other
+    # three sides. Cap how many are built before the farm opens up so the
+    # remainder can ring the shed once land is bought.
+    n_quadrants = len(farm.get("unlocked_quadrants") or ["NW"])
+    if n_quadrants < pol.land_quadrants:
+        want_past = min(want_past,
+                        max(0, pol.pasture_cap_before_land - struct_count["PASTURE"]))
     empties_sorted = sorted(empties, key=lambda p: _dist(p, (half, half)))
     bi = 0
     for _ in range(max(0, want_past)):
         if bi < len(empties_sorted):
-            jobs.append({"prio": 3, "pos": empties_sorted[bi], "act": ["BUILD_PASTURE"], "need": None})
+            jobs.append({"prio": pol.pasture_prio, "pos": empties_sorted[bi],
+                         "act": ["BUILD_PASTURE"], "need": None})
             bi += 1
 
     n_have = {c: 0 for c in CROPS}
@@ -343,8 +371,14 @@ def agent_with_policy(obs, pol):
     }
     plant_counts = {}
     for crop, take_n in pol.crop_plan(ctx):
-        take = rest[:take_n]
-        rest = rest[take_n:]
+        # `rest` is nearest-first. Wheat is the cheapest, shortest-lived crop
+        # and mostly feeds the herd, so it is the one that should walk.
+        if pol.wheat_far and crop == "WHEAT" and take_n:
+            take = rest[len(rest) - take_n:] if take_n < len(rest) else rest[:]
+            rest = rest[:max(0, len(rest) - take_n)]
+        else:
+            take = rest[:take_n]
+            rest = rest[take_n:]
         for pos in take:
             jobs.append({"prio": 3, "pos": pos, "act": ["PLANT", crop], "need": "seed"})
         plant_counts[crop] = plant_counts.get(crop, 0) + len(take)

@@ -2,8 +2,8 @@
 
 ## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
-**Shipped:** v15, bundle `main.py + policy.py`, 13.1 KB. Previous v14
-(`55311306`, public **964.5**, our best). Entry deadline **2026-09-23**.
+**Shipped:** v16, bundle `main.py + policy.py`, 14.5 KB. Previous v15 and
+v14 (`55311306`, public **964.5**). Entry deadline **2026-09-23**.
 154 tests green.
 
 ### Read this before trusting any older number in this file
@@ -69,8 +69,17 @@ Not waste in general, and not the knobs. Two specific leaks, both visible only
 after the ledger fix, and only one is closed:
 
 - **animals lost 1.50/episode against the cohort's 0.07** — fixed in v15, now 0.
+- **the herd sat 2.81 tiles from the shed against their 1.29** — fixed in v16,
+  now 1.88, and it was invisible to every tile-ordering knob (see v16).
 - **crops died unwatered ~31/episode against their ~20** — still open, and the
   obvious fix (prioritise dying tiles) *loses* 2.5%.
+- **1.41 moves per productive action against their 1.15** — still open. v16
+  closed part of it; the rest is routing, not layout.
+
+**When a change should move a measurable and the A/B is flat, re-measure the
+measurable before believing the A/B.** `pasture_prio=2` scored 52.5% and left
+pasture distance at 2.81 *to the decimal* — it never did anything. The real
+lever was two knobs away.
 
 ### Tools you will want
 
@@ -94,7 +103,56 @@ after the ledger fix, and only one is closed:
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
 
-## Current: v15 — feed the animal that dies tonight, first (2026-08-07)
+## Current: v16 — the herd rings the shed (2026-08-07)
+
+`pasture_cap_before_land=11`. Layout, measured at day 18 as mean Manhattan
+distance to the nearest shed-access tile, over 120 cohort player-episodes
+against 8 of ours:
+
+| | ours (v15) | cohort |
+|---|---|---|
+| PASTURE | 2.81 | **1.29** |
+| WHEAT | 2.11 | 4.84 |
+| STRAWBERRY | 5.47 | 4.47 |
+
+**This is not a tile-ordering bug and no ordering knob can fix it.** v15
+builds all 16 pens by day 2, when only NW is unlocked, so they can only spread
+*away* from the shed — and a pen never moves again. Raising BUILD_PASTURE's
+priority above PLANT changes nothing (52.5%, pasture distance still 2.81
+exactly — the test was vacuous until the layout was re-measured).
+
+Capping the pre-land build at 11 lets the last five pens ring the shed from
+the quadrants bought later: **2.81 → 1.88, same 16 pens.** Animals are the
+highest-frequency job on the farm — FEED and CARE daily, and FEED needs a
+wheat PICKUP at the shed first — so every tile saved is paid twice a day.
+
+| Comparison | Result |
+|---|---|
+| vs frozen v15, dev 201–240 | **95.0%** — $115,582 vs $112,786 |
+| vs frozen v15, dev 261–300 (unseen) | **83.8%** — $112,826 vs $110,222 |
+| vs frozen v15, **holdout 31–50** | **85.0%** — $113,696 vs $111,278, split $954 |
+| vs frozen v14, **holdout 31–50** | **97.5%** — $114,964 vs $108,733 |
+| vs NOTEBOOK / SEB proxy, holdout | **100% / 100%** |
+| vs 100 real cohort tapes | 0/200; mean $102,133 → **$106,649** |
+
+Self-play median $103,924 → $120,412.
+
+**Threshold-sensitive, not monotone**: cap 10 scores 0.0% and cap 15 scores
+0.0%, while 11/12/13 win 83.8/85.0/71.2 on unseen seeds. A plateau with
+cliffs on both sides, the same shape as `haul_threshold`.
+
+### Copying their crop layout loses — and the reason is worth keeping
+
+`wheat_far` (hand wheat the far end of the free list) reproduces the cohort's
+crop layout almost exactly — wheat 2.11 → 5.33, strawberry 5.50 → 4.40
+against their 4.84 / 4.47 — and **loses 2.5%**.
+
+Because they don't grow their feed. The cohort *buys* ~760 wheat an episode,
+so where their wheat sits costs them nothing; we grow ours, and near-shed
+wheat is short-hauled. Their layout is right for their economy and wrong for
+ours. Land near the shed is only worth what the job on it costs to reach.
+
+## Previous: v15 — feed the animal that dies tonight, first (2026-08-07)
 
 `urgent_feed_prio=-1`. An animal already at `consecutive_unfed == 1` escapes
 in tonight's refresh (`kaggriculture.py:795`). v14 filed that FEED at prio 0,
