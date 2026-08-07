@@ -1,5 +1,65 @@
 # Kaggriculture — Ground Truth & Strategy Notes
 
+## START HERE (handoff, 2026-08-07)
+
+**Shipped:** v14, submission id `55311306`. Bundle is `main.py + policy.py`
+(two files, no weights). Best public score to date 878.5 (v10). Rank was
+994/2586 before v13/v14 landed. Entry deadline **2026-09-23**.
+
+**Repo:** 3,265 lines, 147 tests green, tree clean. The PPO/BC stack was
+deleted — v14 is a pure heuristic.
+
+### The one number that matters
+
+**v14 loses 0/28 to real field replay tapes: $107k against their $139k.**
+Every other benchmark in this repo is a proxy and several have lied to us.
+Grade any change on the tapes.
+
+### What is already ruled out — do not re-litigate without new capability
+
+| Hypothesis | Verdict |
+|---|---|
+| Strategy knobs | Field's **own** knobs on our executor bank $98,326 vs their $133,969 |
+| Job assignment | Greedy is **0.14%** from optimal (Hungarian) |
+| Target thrash | 22% handoffs, 47–77% job vanished, true waste 30%/**0%** |
+| Waste generally | We are cleaner than the field on 8 of 9 counters |
+| Idle time | 62% is "no job exists"; 5 of 6 levers to fill it lost money |
+| **Operation size** | **Identical: 7,341 vs 7,354 unit-actions, 12 vs 12 peak hands** |
+
+### The remaining gap, stated precisely
+
+Same labour, same hands, same actions. The field converts **1.11×** more of
+them into productive work (2,861 vs 2,577 per episode) — yet banks **1.27×**
+more. So roughly **11pp is action count and ~16pp is value per action**: they
+pick *better* actions, not more of them.
+
+**Phase 2 should ask which actions, not how many.** The tooling exists:
+`diff_field.py` already computes a per-op action-mix diff from the archive.
+The unexplored cut is *conditional* mix — what they do at a given day/hour,
+crop age, or price, versus what we do in the same state. Nobody has compared
+timing, only totals.
+
+### Tools you will want
+
+| File | Use |
+|---|---|
+| `rollout.duel_many` | 602 games/min, one pool. Never call `duel` in a loop. |
+| `versions/frozen_v13.py`, `versions/field_proxy_frozen.py` | Frozen A/B opponents. **Required** for executor changes — `field_proxy.py` imports `main`. |
+| `audit.py` | 24 waste counters over `(obs, action)` streams; works on ours and the archive. |
+| `diff_field.py` | Us vs field, archive-derived. |
+| `replay_imitation.tape_actions` | Real field opponents. Tapes are usable — they bank 124–163k against novel agents. |
+| `tune_cmaes.py` | Knob search, if capability ever changes. |
+
+### Traps that have already cost time
+
+- `field_proxy.py` imports `main` → executor changes move the opponent. Use the frozen one.
+- Beating our own lineage proves nothing: v11 beat v10 **100%** and lost to the field **5–95**.
+- Self-play bank inverts head-to-head: v13 self-plays *below* v11 and beats it 100%.
+- Archive `steps[i]["action"]` responds to `steps[i-1]["observation"]` — off-by-one.
+- Never hold stock in the shed: cap is 100 and overflow is silently discarded.
+- Seeds 31–50 are holdout. Dev seeds 201–300.
+
+
 *Engine: kaggle-environments 1.32.4, source at
 `/opt/anaconda3/lib/python3.13/site-packages/kaggle_environments/envs/kaggriculture/kaggriculture.py`.
 Packaged README/AGENTS.md are byte-identical to the competition download — docs describe this exact engine.*
