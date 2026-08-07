@@ -498,6 +498,8 @@ that verdict is now the last untested one on the list.
 
 ## Current: v14 — v13 + mid-season hauling (2026-08-07)
 
+**Submitted 2026-08-07, id `55311306`.** Bundle `main.py + policy.py`, 11.8 KB.
+
 `haul_threshold=8`: a unit carrying 8+ units of produce walks it to the shed
 mid-season, instead of holding it for the end-of-day auto-drop.
 
