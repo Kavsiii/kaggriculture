@@ -7,6 +7,37 @@ Benchmark note: **solo scores vs `starter` are misleading** — `starter` barely
 trades, so it leaves the whole shared market free. Always confirm a change with
 head-to-head duels in both seat orders before believing it.
 
+As of v15 the synthetic opponents are saturated too: v14 already beats
+`field_proxy`, `field_proxy_v2` and `seb_proxy` on 95–100% of games, because a
+proxy carrying the field's *constants* still runs our worse executor. Grade
+with `tape_gate.py` against real recorded cohort play, and read the mean bank
+rather than the win count.
+
+---
+
+## v15 — 2026-08-07
+
+v14 + `urgent_feed_prio=-1`. An animal at `consecutive_unfed == 1` escapes in
+tonight's refresh (`kaggriculture.py:795`); v14 filed that FEED level with a
+routine watering and lost the assignment race on distance. v15 gives it, and
+the wheat PICKUP that enables it, priority over everything else.
+
+**Animal losses 1.50/episode → 0.00**, against the top-25 cohort's 0.07.
+
+| Comparison | Result |
+|---|---|
+| vs frozen v14, dev 201–240 | 85.0% — $111,949 vs $109,556 |
+| vs frozen v14, dev 261–300 (unseen) | 83.8% — $111,052 vs $108,513 |
+| vs frozen v14, **holdout 31–50** | 80.0% — $108,238 vs $106,115, split $598 |
+| vs NOTEBOOK proxy / SEB proxy, holdout | 100% / 100% |
+| vs 100 real cohort tapes | 0/200; mean $99,699 → $102,133 |
+
+Rejected alongside it, each tested alone: the same urgency on *watering*
+(2.5%), the 4th quadrant (5.0%, its fourth rejection), land day 7 (5.0%),
+hand ramp 14 (8.8%), rank-1's whole build (8.8%), and cows 7→8 — which wins
+head-to-head 66%/62% but is neutral on the tapes, the same signal that made
+v11 look like progress while it lost to the field 5–95.
+
 ---
 
 ## v10 — 2026-08-06 — learned strategic head (Phase 2 PPO)
