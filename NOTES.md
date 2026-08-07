@@ -64,6 +64,7 @@ deficit).
 | Rank-1's whole build on our executor | 8.8% vs v14, tape median $77k — its strength is routing, not constants |
 | **Scheduler ordering** | Recovered from service latency and reproduced; CARE completion 82.5% → 88.8% and the tape gate *fell* $2,464 |
 | Activity metrics generally | PASS%, moves-per-productive and service completion have each shown a gap that carried no money |
+| **State-keyed strategy** | Their decisions are a day schedule: day alone collapses the spread, and the only state they react to (unfed count, free tiles, shed level) we already condition on |
 
 ### Where the gap now is
 
@@ -106,6 +107,58 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## Their strategy is a schedule, not a policy (2026-08-07)
+
+The last idea standing was that their constants are a *schedule* — buy land day
+7, hold 42 strawberry tiles — and that a schedule assumes the state trajectory
+it was tuned on. Ours differs, so copying the value alone would fail while
+copying the *rule* might work. That predicts their decisions vary with cash,
+tiles or prices at a given day.
+
+`mine_decisions.py` measures it directly over 120 player-episodes / 3,600
+player-days: the spread of each decision overall, once the day is known, and
+once the day plus one state bucket is known.
+
+| Decision | best key | sd all | sd\|day | sd\|day,key | explained |
+|---|---|---|---|---|---|
+| buy_wheat | unfed | 27.38 | 10.38 | 6.30 | **39.3%** |
+| plant_MELON | free tiles | 2.86 | 0.56 | 0.35 | 36.3% |
+| plant_WHEAT | free tiles | 3.97 | 1.35 | 0.86 | 36.1% |
+| sell_WHEAT | shed wheat | 21.67 | 10.12 | 7.12 | 29.7% |
+| buy_seed | free tiles | 7.17 | 2.06 | 1.55 | 24.7% |
+| plant_STRAWBERRY | free tiles | 3.90 | 0.72 | 0.55 | 23.4% |
+| buy_land | cash | 0.25 | 0.06 | 0.05 | 14.0% |
+| **hire** | hands | 4.14 | 1.12 | 1.10 | **1.9%** |
+| **sell_WOOL** | shed wool | 6.09 | 2.65 | 2.64 | **0.6%** |
+| **buy_animal** | herd | 0.89 | 0.24 | 0.24 | **0.4%** |
+| **sell_MELON** | shed melon | 10.60 | 3.39 | 3.39 | **0.2%** |
+| **sell_STRAWBERRY** | shed straw | 15.04 | 3.04 | 3.13 | **−2.8%** |
+| **sell_MILK** | price | 7.67 | 2.71 | 2.98 | **−9.9%** |
+
+Two readings, and they close the question together.
+
+**Day alone explains most of everything.** `sd all` collapses to `sd|day` on
+every row — hire 4.14 → 1.12, sell_STRAWBERRY 15.04 → 3.04. Their strategy is
+a day-indexed schedule, which is exactly the set of constants we have already
+copied and rejected.
+
+**Every decision that state *does* explain is one we already condition on, and
+mechanically rather than strategically.** Feed-wheat sized to unfed animals is
+`need_feed` in `market_orders`. Plantings clamped by free tiles is
+`min(want, avail)` in `crop_plan`. Selling wheat by shed level is
+`surplus = shed - buffer`. Seeds by queued plant jobs. There is no rule there
+we do not have.
+
+**Premium selling is not price-reactive at all** — 0.6%, 0.2%, −2.8%, −9.9%.
+They sell on sight, which is what `policy.py` already does and what NOTES
+already recorded when the price gate was removed. The gate has now been ruled
+out from their side too, not just ours.
+
+So there is no state-keyed value to select: the only situations their policy
+responds to are inventory and tile availability, and our executor already
+responds to both. `TablePolicy` was not built — the kill switch in the plan
+fired, which is what it was for.
 
 ## Stage 4: their scheduler recovered, matched, and worth nothing (2026-08-07)
 
