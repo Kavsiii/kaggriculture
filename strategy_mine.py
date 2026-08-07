@@ -49,6 +49,19 @@ def _summary(values):
 
 def _episode_stats(replay, player):
     """Tally one player-episode's strategy signals from its aligned tape."""
+    return stats_from_pairs(replay_imitation.aligned_decisions(replay, player),
+                            player)
+
+
+def stats_from_pairs(pairs, player):
+    """Same tally over any ``(observation, action)`` stream.
+
+    Splitting this out is what lets our own agent be profiled in exactly the
+    units used for the archive: `audit.Probe` records the same pair stream
+    that `replay_imitation.aligned_decisions` reconstructs from a replay, so
+    a difference in the output is a difference in behaviour rather than in
+    measurement.
+    """
     crops = collections.Counter()
     animals = collections.Counter()
     plant_hours = collections.Counter()
@@ -61,7 +74,7 @@ def _episode_stats(replay, player):
     farmer_ops = []
     quadrants = 1
 
-    for observation, action in replay_imitation.aligned_decisions(replay, player):
+    for observation, action in pairs:
         day = int(observation.get("day", 0))
         hour = int(observation.get("hour", 0))
         farms = observation.get("farms") or []

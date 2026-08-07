@@ -73,7 +73,13 @@ def audit_stream(pairs, player=0):
             if op == "PLANT" and hour == 23:
                 counters["hour23_plantings"] += 1
 
-        ledger = replay_imitation.imitation.MarketLedger.from_observation(obs)
+        # Against the shed the market will actually see, not the observed one:
+        # unit actions run first, so a same-turn DROP funds that turn's SELL
+        # (`kaggriculture.py:912-918`). Clamping against the observed shed
+        # reported the cohort's legal hauling sales as wasted orders and
+        # understated their sales volume by roughly half.
+        ledger = replay_imitation.imitation.MarketLedger.from_observation(
+            obs, shed=replay_imitation.premarket_shed(obs, action, player))
         for order in (action.get("market") or [])[:10]:
             counters["market_orders"] += 1
             committed = replay_imitation.canonical_market_action(order, ledger)

@@ -69,18 +69,34 @@ class TapeValidation:
 
 
 def iter_replays(path):
-    """Yield replay dicts from one JSON replay or a ZIP of JSON replays.
+    """Yield replay dicts from a JSON replay, a ZIP of them, or a directory.
 
     ZIP members are decoded one at a time.  The official archive expands to
     tens of gigabytes, so this deliberately never extracts it to disk.
+
+    ``.json.gz`` is the on-disk form used by ``tools/fetch_episodes.py``: a
+    raw replay is ~14 MB and compresses ~22x, so per-episode downloads are
+    stored compressed.  A directory yields every replay it contains, sorted,
+    which is how the cohort cache is read.
     """
     path = Path(path)
+    if path.is_dir():
+        for child in sorted(path.iterdir()):
+            if child.name.endswith((".json", ".json.gz")):
+                yield from iter_replays(child)
+        return
+    if path.name.endswith(".json.gz"):
+        with gzip.open(path, "rt") as fh:
+            yield json.load(fh)
+        return
     if path.suffix.lower() == ".json":
         with path.open() as fh:
             yield json.load(fh)
         return
     if path.suffix.lower() != ".zip":
-        raise ValueError(f"Unsupported replay source {path}; expected .json or .zip")
+        raise ValueError(
+            f"Unsupported replay source {path}; expected .json, .json.gz, "
+            f".zip or a directory")
     with zipfile.ZipFile(path) as archive:
         for name in archive.namelist():
             if not name.endswith(".json"):
@@ -291,6 +307,70 @@ def _normalise_action(action):
 
 SEED_COSTS = {"WHEAT": 10, "CARROT": 20, "TOMATO": 50, "STRAWBERRY": 100, "MELON": 80}
 ANIMAL_COSTS = {"GOOSE": 300, "COW": 400, "SHEEP": 500}
+
+
+SHED_CAPACITY = 100
+
+
+def _shed_access_tiles(board_size=10):
+    half = board_size // 2
+    return {(half - 1, half - 1), (half, half - 1),
+            (half - 1, half), (half, half)}
+
+
+def premarket_shed(observation, action, player=None, board_size=10):
+    """The shed as `_process_market` will see it, not as the observation shows.
+
+    The interpreter applies every unit action *before* running the market
+    queue (`kaggriculture.py:912-918`), so a unit that DROPs eight melons on a
+    shed-access tile has already deposited them when that same turn's
+    ``SELL MELON 8`` is quoted.  Clamping SELL against the observation's shed
+    therefore reports a legal order as committing nothing.
+
+    This is not a rounding error on agents that haul: it silently erased most
+    of the top cohort's income when their episodes were priced from their
+    tapes, because they DROP roughly four times as often as we do.  Any
+    counter that asks "could this order commit?" -- market waste especially --
+    must be computed against this shed.
+
+    Positions are ``[x, y]`` and tiles index ``tiles[y][x]``
+    (`kaggriculture.py:131`, `:306`).
+    """
+    private = observation.get("private") or {}
+    shed = dict(private.get("shed") or {})
+    inventories = private.get("inventories") or []
+    farms = observation.get("farms") or []
+    index = observation.get("player", 0) if player is None else player
+    farm = farms[index] if index < len(farms) else {}
+    positions = [farm.get("farmer")] + list(farm.get("hands") or [])
+    access = _shed_access_tiles(board_size)
+
+    unit_actions = [action.get("farmer") or ["PASS"]] + list(action.get("hands") or [])
+    for idx, unit_action in enumerate(unit_actions):
+        if not isinstance(unit_action, list) or not unit_action:
+            continue
+        op = unit_action[0]
+        if op not in ("DROP", "PICKUP"):
+            continue
+        pos = positions[idx] if idx < len(positions) else None
+        if not (isinstance(pos, list) and len(pos) == 2):
+            continue
+        if (pos[0], pos[1]) not in access:
+            continue
+        if op == "DROP":
+            carried = inventories[idx] if idx < len(inventories) else {}
+            for item, count in (carried or {}).items():
+                if count <= 0:
+                    continue
+                room = max(0, SHED_CAPACITY - sum(shed.values()))
+                shed[item] = shed.get(item, 0) + min(int(count), room)
+        else:
+            if len(unit_action) < 2:
+                continue
+            item = unit_action[1]
+            count = int(unit_action[2]) if len(unit_action) >= 3 else 1
+            shed[item] = max(0, shed.get(item, 0) - max(0, count))
+    return shed
 
 
 def canonical_market_action(action, ledger):

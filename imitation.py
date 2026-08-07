@@ -226,12 +226,23 @@ class MarketLedger:
     prices: dict
 
     @classmethod
-    def from_observation(cls, obs):
+    def from_observation(cls, obs, shed=None):
+        """Ledger for one observation.
+
+        `shed` overrides the observation's own shed. Callers that are pricing
+        a turn's market orders must pass
+        ``replay_imitation.premarket_shed(obs, action)``: the interpreter runs
+        every unit action before the market queue, so a same-turn DROP is
+        already in the shed when SELL is quoted. The default is kept for
+        callers that only want the observed state.
+        """
         player = int(_get(obs, "player", 0))
         farms = _get(obs, "farms", []) or []
         farm = farms[player] if player < len(farms) else {}
         private, market = _get(obs, "private", {}) or {}, _get(obs, "market", {}) or {}
-        return cls(float(_get(farm, "money", 0)), dict(_get(private, "shed", {}) or {}),
+        if shed is None:
+            shed = _get(private, "shed", {}) or {}
+        return cls(float(_get(farm, "money", 0)), dict(shed),
                    dict(_get(private, "seeds", {}) or {}), len(_get(farm, "hands", []) or []),
                    int(_get(farm, "hires_today", 0)), len(_get(farm, "unlocked_quadrants", []) or []),
                    dict(_get(market, "prices", {}) or {}))
