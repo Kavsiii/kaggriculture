@@ -15,6 +15,86 @@ rather than the win count.
 
 ---
 
+## v17 — RESULT: null on the ladder (2026-08-08, 14h / 55 episodes)
+
+| | score | episodes | win% | our bank | opp bank |
+|---|---|---|---|---|---|
+| v15 | 1021.8 | 39 | 60.5 | $116,087 | $107,119 |
+| v16 | 970.3 | 66 | 52.3 | $105,481 | $97,955 |
+| **v17** | **1024.4** | 55 | **59.3** | $77,458 | $72,063 |
+
+**v17 is indistinguishable from v15** (1024.4 vs 1021.8; 59.3% vs 60.5%). This
+is exactly what was predicted before shipping — a $1.4–3.8k margin gain against
+a −$38k deficit was never going to flip games. The gate was not wrong; the
+effect was correctly measured as too small for the ladder to resolve.
+
+**The bank collapse is field-wide, not ours.** Restricted to the wall-clock
+window v16 and v17 both played, v16's own bank falls to $86,375 (from a
+lifetime $105,481) and v17's is $77,458. Absolute bank is drifting down across
+the whole field as the meta shifts. Opponent submissions barely overlap between
+versions (1 shared of 50), so **cross-version bank comparisons are confounded —
+compare win rate and rating only.**
+
+**v16 is confirmed worse** with 66 episodes: 970.3, 52.3% lifetime and 42.1% in
+the shared window. The earlier p=0.256 non-significance was a small-sample
+artifact; more data resolved it against v16. The route gate rated `pasture11`
+positive in 4/4 cells and the ladder disagrees — a fourth instrument that
+outranks our simulations.
+
+**The operational lesson: stop shipping micro-deltas.** NOTES already records
+that the ladder needs ~40 submissions to resolve 5pp. Anything whose predicted
+effect is a few thousand dollars of margin is unmeasurable there, and our
+simulations cannot rank changes that small either. Only changes large enough to
+move win rate by >10pp are worth a submission slot.
+
+---
+
+## v17 — 2026-08-08 — submitted, id `55332497`
+
+v15 + `sell_impact_rank=True`. Bundle `main.py + policy.py`, 16.7 KB.
+
+**The first change in this project graded against a real opponent.** The top of
+the leaderboard replays transcribed 719-action routes rather than running a
+policy (NOTES). `route_mine.py` turns a recorded top-30 episode into a grading
+opponent; transcription reproduces recorded banks *exactly* in fastsim. Against
+it every version we own loses **0/40 at −$40.6k**, while `field_proxy_v2` — the
+opponent most of this file's ablations were graded against — is **inverted by
+~$52k**.
+
+The change: among the SELLs already decided this turn, commit the one that
+craters its own quote hardest first, `I = q·max(0, p(s) − p(s+q))`. The market
+is one shared inventory, so the drop lands on both players. Nothing is created,
+resized, split or dropped; no non-SELL order moves; only slots below the
+10-order cap participate. `policy.quote` is an independent transcription of the
+engine price curve (the bundle cannot import fastsim), differentially tested
+against `fastsim.price` on both sides of I0.
+
+| Margin vs 2 real routes | route 90521196 s0 | route 90617680 s1 |
+|---|---|---|
+| dev 201–240 | +$1,417 | +$3,693 |
+| unseen 261–300 | +$2,988 | +$3,843 |
+| holdout 31–50 | +$3,517 | +$1,474 |
+
+Positive in **6 of 6** cells. Mechanism verified firing: over a full episode 36
+of 719 turns hold ≥2 simultaneous SELLs and **35 of those 36 are reordered**,
+796 units promoted.
+
+**Honest limits.** Win rate against those routes stays 0/80 — they bank $141k to
+our $103k. The route gate is a *ceiling* test; our real ladder opponents sit
+near 950 rating where v15 already wins 62.5%, so the gain need not transfer.
+
+`pasture_cap_before_land=11` (v16) also scores positive against the route gate
+and *composes* with this (`sellrank_pasture11` is the only delta to gain our own
+bank in all four cells, +$5,971…+$9,254). It was deliberately **left out**: it
+is the change the ladder already scored 989.3 against v15's 1025.9, and keeping
+it separate is what makes v17's result attributable.
+
+167 tests. Bundle smoke-tested through the real Kaggle loader on holdout seeds
+31/37/44 — last callable is `agent`, no `__file__`, 720 steps, only
+ACTIVE/DONE. The ERROR scan was re-verified to go red on an injected fault.
+
+---
+
 ## v16 — 2026-08-07
 
 v15 + `pasture_cap_before_land=11`. v15 built all 16 pens by day 2, when only

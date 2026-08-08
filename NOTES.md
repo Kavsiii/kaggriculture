@@ -1,8 +1,16 @@
 # Kaggriculture — Ground Truth & Strategy Notes
 
+> **2026-08-08 — READ THE ROUTE-REPLAY SECTION FIRST.** The top of the
+> leaderboard replays a transcribed 719-action route rather than running a
+> policy, and every version we own loses **0/40** to a real one at −$40.6k. That
+> section supersedes the framing of this handoff and of the "where the gap is"
+> table below. `opponent_check.py`'s ordering gate is also not significant
+> (p=0.26 on v15 vs v16) — do not treat it as pass/fail.
+
 ## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
-**Shipped: v15** (`55316402`, public **1017.8**, rank 944/2650 — our best).
+**Shipped: v17** (`55332497`, submitted 2026-08-08) — v15 + price-impact SELL ranking.
+v15 (`55316402`) holds public **1025.9**, rank ~944/2650, and is our best scored agent.
 v16 was submitted and is a **regression** (937.2); the repo is reverted to v15.
 Entry deadline **2026-09-23**. 154 tests green.
 
@@ -113,6 +121,349 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## ⚠️⚠️ The top of the leaderboard replays a route. It does not run a policy. (2026-08-08)
+
+**This supersedes the framing of every section below it.** Read it first.
+
+`kaitofukami/44-46-strict-future-top-30-v22-price-impact` (rank ~14, **3028.6**)
+publishes its agent and method in full. The agent is **18,609 bytes, 719
+actions, stdlib only** — an action sequence *transcribed from another team's
+recorded episode* (`roma`, submission `55299523`, episode `90473746`, seat 0)
+and replayed open-loop, plus one layer that re-orders already-planned SELLs by
+price impact `I = q·max(0, p(s) − p(s+q))`.
+
+Their own ablation, and the whole story:
+
+| variant | wins |
+|---|---|
+| old route + old market layer | **1/46** |
+| current route, market unchanged | **36/46** |
+| current route + price-impact SELL ranking | **44/46** |
+
+**Route freshness dominates everything else.** Top-30 boundary was 2910.4 on
+2026-08-07. There is a public ecosystem of forks citing each other's routes, and
+their notebook warns the meta can decay within hours.
+
+### What this retroactively explains
+
+- *"97.3% of player-episodes carry one of four near-identical opening
+  signatures"* — they are replaying the same recorded route.
+- **`mine_decisions.py` was right and we drew the wrong lesson.** "Their strategy
+  is a day schedule, not a policy" is correct. We concluded "no state-keyed value
+  to learn, avenue closed". The correct conclusion was *it is an open-loop
+  replay, so replay it.*
+- **Their constants never transported into our executor because the constants
+  were never the strategy.** The route is.
+- Their notebook independently rejects **fertilizer dumping 0/16**; we rejected
+  it 0/80. Our instruments work — they were pointed at the wrong object.
+
+### Measured on our side (`route_mine.py`, new)
+
+Transcription is exact. `replay_imitation.tape_actions` + `validate_tape_replay`
+reproduce recorded banks **to the dollar** in fastsim on top-vs-top episodes
+(90521196: recorded (163446, 152566), replayed (163446, 152566); 90617680 likewise).
+Routes are 719 actions, matching their published length.
+
+Every version we own loses **0/40** to a real route, on holdout seeds the route
+was never recorded on:
+
+| v15 vs | games | win% | v15 mean | opp mean | margin |
+|---|---|---|---|---|---|
+| route 90521196 s0 | 40 | **0.0** | $100,557 | $141,156 | **−$40,599** |
+| route 90617680 s1 | 40 | **0.0** | $103,566 | $144,163 | **−$40,597** |
+| `field_proxy_v2` | 40 | 100.0 | $116,473 | $104,351 | +$12,122 |
+
+Two independent routes agree on the margin to within **$2**, and reproduce the
+$141k cohort bank this file measured from tapes. **The tape gate was right about
+the magnitude all along.** `field_proxy_v2` is inverted by ~$52k — beating it
+100% meant nothing, exactly as this file suspected but could never demonstrate.
+
+### The measurement crisis was half a label problem
+
+NOTES distrusts `tape_gate.py` for being open-loop against a market their sell
+schedule never saw. **Their real agents are open-loop too** — they do not react
+to us either — so a tape agent from a current route is a near-exact opponent
+model, not a proxy.
+
+But a faithful opponent still fails `opponent_check.py`: margin against both
+real routes ranks **v16 > v15 > v14**, the same order as our self-duels. That is
+evidence about the *label*, not the opponent — the ordering is not significant:
+
+| pair | z | two-sided p |
+|---|---|---|
+| v15 vs v16 | +1.14 | **0.256** |
+| v15 vs v14 | +0.93 | 0.354 |
+| v14 vs v16 | +0.24 | 0.809 |
+
+And the labels were read mid-maturation: **v16 has since climbed 52.1 points
+(937.2 → 989.3) while v15 climbed 8.1 (1017.8 → 1025.9)**, narrowing the gap
+from 80.6 to 36.6. "v16 is a regression every simulated gate missed" is not
+established. **Stop ranking our own variants** — at −$40k they are equally dead
+and the ordering among them is seed noise.
+
+### ⛔ We may NOT ship a transcribed route. Rules checked 2026-08-08.
+
+The rules gate was run and it **fails for shipping**, while passing for grading.
+
+| Clause | Text | Effect |
+|---|---|---|
+| **§3.14(a)** | "You warrant that your Submission is **your own original work** and, as such, you are the **sole and exclusive owner** and rights holder" | A copied 719-action route makes this warranty false |
+| **§2.5(a)** | winner licenses the Submission **and its source code** under CC-BY 4.0 | Cannot license another team's route |
+| **§3.8 / §2.8** | winner must "represent that you have the **unrestricted right** to grant that license" | Same |
+| §3.8(d) | Sponsor may disqualify for "unfair playing practices" at its discretion | Discretionary risk |
+
+**The path breaks exactly where it succeeds**: top 10 is a $5,000 prize, which
+triggers the winner obligations. That the rank-14 team does this openly is not
+evidence it is permitted — they sit below the prize line, so the obligations have
+never bitten them.
+
+**What the rules DO allow, and it is most of the value:**
+
+- **§2.11** — "A replay of each episode... which includes the actions taken by
+  your Submission... may be publicly available and downloadable." Reading
+  replays and using them to **grade** is explicitly fine.
+- **§3.6(b)** — publicly shared Competition Code is deemed OSI-licensed to all
+  Participants. Learning a *mechanism* from a public notebook and reimplementing
+  it independently is normal practice; kaitofukami describes doing exactly that
+  with Rayk's SELL-ranking idea ("independently reimplemented here").
+- **§2.2** — "five (5) Submissions per day", "up to **two (2) Final
+  Submissions** for judging". This confirms the ~2-active-slot eviction pattern:
+  it is the two-Final-Submissions mechanism, not an inference.
+
+### What follows
+
+Plan: `~/.claude/plans/full-this-was-the-hidden-star.md`.
+
+1. **`route_mine.py` is a grading instrument, never a submission.** This is the
+   session's real win: the first opponent we have ever owned that behaves like
+   the field, worth ~$52k of corrected measurement against `field_proxy_v2`.
+2. **Reimplement the price-impact SELL ranking ourselves** and apply it to our
+   own orders — a mechanism, independently written, legitimate under §3.6(b).
+3. **Re-test previously rejected deltas against the real-route gate.** Three
+   verdicts in this file already reversed when capability changed; every one of
+   them was measured against an opponent now known to be inverted by $52k.
+
+An 18-seat council reviewed the learned tile-value field and rejected it 18/18
+on non-overlapping grounds, and ruled 18/18 against CMA-ES on the existing pool.
+
+An 18-seat council reviewed the learned tile-value field and rejected it 18/18
+on non-overlapping grounds, and ruled 18/18 against CMA-ES on the existing pool.
+
+## The rejected-delta table, re-run against a REAL opponent (2026-08-08)
+
+`ablate_route.py`. Every ablation in this file was graded against our own
+executor or against `field_proxy_v2`, which is inverted by ~$52k. Three verdicts
+here already reversed when *capability* changed; this changes the *instrument*.
+15 deltas on top of v15, two independent routes, dev 201–240, then the movers
+re-run on unseen dev 261–300. Win% is 0.0% in every cell, so the readout is our
+mean bank and the **margin** (ours − theirs).
+
+**Our own bank: no delta gains >$2k on both routes. The knob space is closed,
+now confirmed against a real opponent rather than against ourselves.**
+
+But on margin — which is what a head-to-head ladder actually pays — two deltas
+move in **all four** route × seed cells:
+
+| delta | Δmargin (4 cells) | Δours | Δtheirs | verdict |
+|---|---|---|---|---|
+| **land_day7** | **+3,964 … +7,337** | −3,168 … +2,304 | **−3,518 … −10,505** | denial, real |
+| **pasture11** (= v16) | +537 … +3,579 | +1,284 … +9,868 | +273 … +6,289 | positive |
+| cow8 | −2,024 … −4,937 | — | +2,043 … +7,616 | **dead** |
+| land4 | −8,057 … −9,635 | −4,213 … −7,170 | +887 … +4,004 | **dead** |
+
+Seat splits 21–1,191, no seat artifact.
+
+### Market denial is real, measured, and too small
+
+**`land_day7` is the first reproducible denial result in this file.** It gains
+margin in every cell and the mechanism is unambiguous: *our* bank is flat
+(−3,168 … +2,304) while *theirs* drops in all four cells (−3,518 … −10,505).
+Buying land on day 7 instead of day 3 caps the opponent at ~$133–137k against a
+baseline $137–147k, regardless of route or seed.
+
+This file rejected `land_day7` at **5.0%** head-to-head against frozen v14. That
+test could not have found this: both sides shared an executor and a production
+profile, so neither could deny the other. **Denial is invisible to a mirror
+match by construction.**
+
+It is also **not enough**. Every cell is still 0/80 at −$35k. A $4–7k margin gain
+does not flip a single game. Denial is a real mechanism and a small one.
+
+### cows 7→8 was the instrument, not the knob
+
+`cow8` won **66.2% / 62.5%** head-to-head against our own lineage and was never
+shipped under the "don't trust our own lineage" rule. Against real routes it
+loses margin in all four cells (−2,024 … −4,937) while *raising* the opponent's
+bank $2,043–$7,616. **The rule paid for a third time**, and this is the cleanest
+demonstration in the file that the old instrument was inverted.
+
+`land4` is now rejected in a **sixth and seventh** regime, against a real
+opponent, at −$8k to −$9.6k margin. Stop testing land.
+
+### v16 may not have been a regression
+
+`pasture11` *is* v16's change, and it gains margin in all four cells and our own
+bank in all four. Set against: v16 scored 989.3 to v15's 1025.9 on the real
+ladder — but that difference is **not significant (p=0.256)**, and v16 has since
+climbed 52.1 points to v15's 8.1.
+
+So two instruments disagree: a real-opponent simulation says positive, ~35 real
+games say negative but cannot resolve it. Neither is conclusive, and the
+tiebreaker costs a submission slot (§2.2: 5/day, 2 Finals). **Do not re-ship v16
+on this evidence alone** — the same simulation direction is what shipped it the
+first time; what changed is only that the opponent is no longer inverted.
+
+## Price-impact SELL ranking — a mechanism, and it works (2026-08-08)
+
+`policy.sell_impact_rank`, default False so v15's stream is byte-identical.
+Independently reimplemented from the engine's own price curve — the bundle
+cannot import `fastsim`, so `policy.quote` is a second transcription of
+`MARKET_PARAMS`, differentially tested against `fastsim.price` across both
+sides of I0 (`tests/test_sell_impact.py`, 13 tests).
+
+Among the SELLs we have **already decided to make**, commit the one that will
+crater its own quote hardest first:
+
+    I = q * max(0, quote(item, s) - quote(item, s + q))
+
+The market is one shared inventory (`kaggriculture.py:522,589,636`), so after
+our order lands the price is lower for *both* players. Ranking by total
+self-inflicted damage rather than by unit price means a large cheap order can
+outrank a small dear one.
+
+**Safety contract** (all asserted, not reviewed): identical multiset of orders
+in and out; every non-SELL order keeps its exact index; same SELL products and
+quantities, nothing created, resized, split or dropped; only slots below the
+engine's 10-order cap participate. Moving a SELL ahead of a BUY/HIRE would
+change cash availability and fork the production trajectory — deliberately
+refused.
+
+**The mechanism fires**: instrumented over a full episode, 36 of 719 turns have
+≥2 simultaneous SELL slots and **35 of those 36 are reordered**, promoting 796
+units into earlier slots. The reach is inherently narrow because we sell on
+sight and rarely hold two products at once.
+
+### Results, four cells (2 routes × dev 201–240 / unseen 261–300)
+
+| delta | Δmargin, worst … best | Δour bank, worst … best |
+|---|---|---|
+| `sellrank` | **+1,417 … +3,843** (all 4 positive) | −1,139 … +3,031 |
+| `land_day7` | **+3,964 … +7,337** (all 4 positive) | −3,168 … +2,304 |
+| `pasture11` | +537 … +3,579 (all 4 positive) | +1,284 … +9,868 |
+| **`sellrank_pasture11`** | **+3,466 … +8,169** | **+5,971 … +9,254** |
+| `sellrank_land7` | best margins overall (−32.3k, flat) | −3,919 … +4,621 |
+
+`sellrank` and `pasture11` **compose** — the pair beats `pasture11` alone on
+margin in all four cells, and is the only delta this session to gain our own
+bank in all four. `sellrank_land7` does not: it produces the best margins we
+have ever measured (−32.3k, remarkably stable across route and seed) but by
+suppressing rather than earning, and our own bank falls.
+
+### Caveats that matter before shipping any of this
+
+- **Still 0/80 in every cell.** A $3–8k margin gain against a −$38k deficit
+  flips no games against a top-30 route.
+- **The route gate is a ceiling test, not a representative-opponent test.** Our
+  real ladder opponents sit at ~950 median rating, where v15 already wins 62.5%.
+  A change that helps against a top-30 route need not help there.
+- **`pasture11` is v16.** The route gate now says it is good; the ladder said
+  (non-significantly, p=0.256) it was worse. Shipping `sellrank_pasture11`
+  re-runs the v16 experiment with a layer on top. `sellrank` alone is the
+  cleaner ship: a genuinely new mechanism, never tested on the ladder, and it
+  leaves the contested pasture question isolated.
+- **Submission budget is now known** (§2.2): 5/day, 2 Final Submissions.
+
+## Generating our OWN plan — tried, and it cannot work (2026-08-08)
+
+`plan_search.py`. Since the rules bar shipping a transcribed route but not
+generating one, the obvious move is to search for our own 719-action plan. It
+was built, gated, and it fails for a structural reason worth keeping.
+
+**Transfer is fine — that was never the problem.** Recorded open-loop and
+replayed on its own seed, a plan reproduces the reactive run *exactly*
+(self-delta 0.00 on 3 of 3). Across unseen seeds the mean cost is only
+−$4,173 … +$1,613. Plans survive the seed RNG.
+
+**But a plan is strictly worse than the policy that generated it.** On confirm
+seeds 281–300, vs both real routes, both seats:
+
+| agent | margin | vs v15 |
+|---|---|---|
+| reactive v15 | −38,542 | — |
+| reactive `land_day7` | −34,010 | **+4,532** |
+| reactive `sellrank_pasture11` | −31,793 | **+6,749** |
+| PLAN from `land_day7` s205 | −35,443 | +3,099 |
+| PLAN from `sellrank_pasture11` s204 | −37,496 | +1,046 |
+
+The plan costs $1,433 and $5,703 against simply running its own policy live.
+A 48-plan pool (8 configs × 6 record seeds), screened on 15 seeds, re-ranked on
+30, confirmed on 20 never used for selection, found nothing that beat the best
+live policy in the pool.
+
+**Why the meta works for them and cannot for us.** A recorded plan is not
+better than the policy that produced it — it is better than *our* policy. The
+top of the leaderboard imports strength through the recording, from a stronger
+player. We can only record ourselves, so plan search recovers the best config we
+already had, minus the open-loop tax. **Plan selection is closed.** Only true
+trajectory *editing* could go further, and it would start $1.4–5.7k in the hole.
+
+**One trap confirmed on the way**: the plan with the best recorded bank
+($105,661) transferred *worst* (−$4,173 mean) while a plan from a $98,806
+episode transferred *best* (+$1,613). Own-seed bank is not fitness — select
+plans on held-out seeds or you are selecting seed noise, exactly as the 20-seed
+ES run did.
+
+## Lookahead: the one genus never tried, and it is affordable (2026-08-08)
+
+`lookahead.py`. Every hypothesis in this file belongs to one genus — a
+stateless reflex policy scoring each turn in isolation. Its within-turn
+assignment is 0.14% from Hungarian-optimal and it still loses 0/40 to a real
+route. That is a **horizon** problem, not an assignment problem.
+
+**The wall-clock objection was never measured. It does not hold.**
+
+| | |
+|---|---|
+| fastsim | **0.617 ms** per simulated step, 1 core |
+| one 24-step (day) rollout | **~14.8 ms** |
+| engine `actTimeout` | **1 s per step** |
+| engine `runTimeout` | **1200 s per episode** |
+| fastsim imports | `copy`, `math`, `random` — **stdlib, so it can ship** |
+
+A turn affords tens of day-long rollouts and still finishes inside budget.
+
+**What the observation gives us.** `build_obs` hands over both farms, the
+market, the town and our own private state. It withholds the opponent's private
+state (shed, seeds, carried inventory) and the episode seed (which drives weed
+spawning at end of day). Neither is fatal: lookahead **ranks our own
+candidates**, so a bias applying equally to every candidate does not change
+their order. The opponent is therefore modelled as passive and one fixed seed is
+reused across a turn's candidate rollouts.
+
+**That argument is only valid if the rebuild is exact**, and this is where a
+silent bug would be invisible — the same shape as the clamp bug that hid half
+the field's sales. So the gate came before the search:
+
+`verify_reconstruction` rebuilds state from a live observation mid-episode,
+steps it once with the real actions, and compares field by field against the
+engine's own next state (injecting the opponent's true private state, to
+isolate rebuild correctness from the opponent model).
+
+- **20 of 20 probes exact**, across a full episode against a real route.
+- **Fault-injected and confirmed able to fail**: market inventory off by one →
+  20/20 caught; our shed zeroed → 5/20 caught; opponent farm ignored → 20/20
+  caught.
+- Guarded by `tests/test_lookahead.py` (6 tests), including the fault-detection
+  cases, so the gate cannot rot into a vacuous pass.
+
+`step_state` reuses fastsim's own helpers rather than reimplementing the loop,
+including the atomic PLANT rule.
+
+**Next:** candidate generation and rollout scoring at decision points, a hard
+per-turn time budget with fallback to the reactive path on overrun (a step over
+`actTimeout` forfeits the episode, which is far worse than a weak strategy),
+and bundling fastsim.
 
 ## ES over the knob space against a mixed pool — overfit, not shipped (2026-08-07)
 
