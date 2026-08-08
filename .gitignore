@@ -22,3 +22,10 @@ runs/
 runs/cmaes_v1/cmaes_*/
 
 submission.tar.gz
+
+# Transcribed opponent routes: GRADING OPPONENTS ONLY, regenerable in seconds
+# via `python route_mine.py write <episode> <seat>`. Deliberately untracked --
+# they contain other teams' recorded actions, and the winner licence (rules
+# §2.5) requires publishing the submission AND its source code, so they must
+# never end up in anything we might be obliged to publish.
+versions/routes/
