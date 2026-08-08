@@ -136,6 +136,34 @@ lever was two knobs away.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
 
+## What is closed, with its evidence (standing table, 2026-08-08)
+
+Every row carries its sample size. A row is reopened only by the capability or
+instrument change named in its last column — not by a hunch, and not by a
+re-run against an instrument the audit below marks as inverted.
+
+| claim | evidence | n | reopens if |
+|---|---|---|---|
+| **Our rating is converged at ~1020, not immature** | win rate crosses 50% at exactly our own band; v16 drifted 989.3→970.3 and v17 1024.4→1017.4 as games accrued | 93 rated games | we win >50% at 1000–1100 |
+| **We never play the top** | zero games above rating 1,198; matchmaking pins us to 900–1200 | 93 rated games | ≥5 games above 1,250 |
+| **Win rate decays monotonically with opponent strength** | 100% under 900 · 65.7% at 900–1000 · 37.9% at 1000–1100 · 0.0% at 1100–1500 | 21/35/29/8 | — |
+| **Knob space is closed** | no delta gains >$2k of our own bank on both real routes | 15 deltas × 2 routes × 80 games | a capability change, per the standing rule |
+| **4th land quadrant is dead** | rejected in a 6th and 7th regime, −$8k…−$9.6k margin | 4 route × seed cells | — |
+| **cows 7→8 is dead** | won 66%/62% vs our own lineage; loses margin in all four cells vs real routes *and raises the opponent's bank* | 4 cells × 80 games | — |
+| **Job assignment is solved** | greedy R2 is 0.14% from Hungarian-optimal | full episodes | the job *set* changes, not the matching |
+| **Their scheduler ordering is worth nothing** | recovered, reproduced, verified to move its own metric (CARE 82.5%→88.8%), bank **fell $2,464** | tape gate | — |
+| **Plan search cannot work** | a plan is strictly worse than the policy that generated it (−$1,433, −$5,703); we may only record ourselves | 48 plans, 3 seed sets | we obtain a stronger *legal* teacher |
+| **Route replay is unshippable** | rules 3.14(a) own-original-work; 2.5(a)/3.8 winner licence | — | an organizer artifact, not our re-reading |
+| **Micro-deltas are unmeasurable on the ladder** | v17: positive in 6/6 simulated cells, null live (1017.4 vs 1021.8; 59.3% vs 60.5%) | 55 episodes | — |
+| **Margin is the misleading metric** | every failed instrument optimised margin/bank; win rate alone reproduced the v17 null | band-gate back-test | — |
+| **Band opponents are buildable from our own games** | opponent-seat transcription exact | 6/6 tested of 28 | — |
+
+**Still genuinely open** (not closed, just unfunded): in-agent lookahead — the
+foundation is built and gated exact 20/20, but no seat on the council could
+judge whether a search is *buildable and how strong*, so it was rejected on
+opportunity cost rather than on engineering grounds. And market suppression at
+the marginal band, which Aurelius' arithmetic defended and nobody refuted.
+
 ## Instrument audit — every opponent this project has graded against (2026-08-08)
 
 Five instruments. Two mislead outright, one was right about magnitude and
