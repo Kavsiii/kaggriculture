@@ -4,6 +4,105 @@ The executor in main.py handles the mechanically-forced 97.4% (water a dry
 plant, feed a hungry animal, harvest a ripe crop). Only the decisions below are
 learnable, so only these are behind an interface that Phase 2 can swap.
 """
+import math
+
+
+# Engine price curve, transcribed from kaggriculture.py's MARKET_PARAMS so the
+# bundle stays stdlib-only (fastsim is a dev tool and is never shipped).
+# Fields: base, I0, T, below_func, below_target, above_func, above_target.
+_MARKET = {
+    "WHEAT":      (25, 10000, 400, "sqrt", 0.80, "log", 0.20),
+    "CARROT":     (35, 10000, 450, "log", 0.20, "sqrt", 0.70),
+    "TOMATO":     (60, 10000, 200, "linear", 0.40, "sqrt", 0.60),
+    "STRAWBERRY": (120, 10000, 100, "sqrt", 0.70, "linear", 1.60),
+    "MELON":      (250, 10000, 300, "log", 0.20, "sq", 3.60),
+    "EGG":        (50, 10000, 332, "linear", 0.40, "log", 0.20),
+    "MILK":       (160, 10000, 122, "sqrt", 0.60, "linear", 1.60),
+    "WOOL":       (200, 10000, 105, "log", 0.20, "sq", 3.20),
+    "FERTILIZER": (100, 10000, 200, "linear", 0.40, "linear", 0.40),
+}
+_PRICE_FLOOR = 1
+_MAX_MARKET_ORDERS = 10   # engine default maxMarketOrdersPerTurn
+
+
+def _shape(func, x):
+    x = max(0.0, x)
+    if func == "sq":
+        return x * x
+    if func == "sqrt":
+        return math.sqrt(x)
+    if func == "log":
+        return math.log(1.0 + x)
+    if func == "log10":
+        return math.log10(1.0 + x)
+    return x
+
+
+def quote(item, inventory):
+    """The engine's unit price for `item` at shared market `inventory`.
+
+    Differentially tested against fastsim.price, which is itself gated exactly
+    against the reference engine.
+    """
+    params = _MARKET.get(item)
+    if params is None:
+        return 0
+    base, i0, t, bf, bt, af, at = params
+    if inventory < i0:
+        amp = bt * base / _shape(bf, t)
+        p = base + amp * _shape(bf, i0 - inventory)
+    else:
+        amp = at * base / _shape(af, t)
+        p = base - amp * _shape(af, inventory - i0)
+    return max(_PRICE_FLOOR, int(round(p)))
+
+
+def sell_impact(item, quantity, inventory):
+    """How much quote damage our OWN order does: q * max(0, p(s) - p(s+q)).
+
+    The market is one shared inventory (`kaggriculture.py:522,589,636`): a SELL
+    adds a unit to it and lowers the next quote for BOTH players. Orders are
+    processed in the order we submit them, so among the SELLs we have already
+    decided to make, the one that will crater its own price hardest is the one
+    worth committing first -- afterwards the price is lower for everyone,
+    including the opponent.
+
+    This ranks by TOTAL self-inflicted damage rather than by unit price: a
+    large cheap order can outrank a small expensive one when its nonlinear
+    impact is bigger. It makes no claim about the opponent's current order.
+    """
+    if quantity <= 0:
+        return 0.0
+    return quantity * max(0, quote(item, inventory) - quote(item, inventory + quantity))
+
+
+def rank_sells_by_impact(orders, inventory):
+    """Reorder ONLY the contents of existing SELL slots, by descending impact.
+
+    Deliberately the smallest possible intervention. Invariants, all asserted
+    by tests/test_sell_impact.py:
+
+      - identical multiset of orders in, identical multiset out;
+      - every non-SELL order keeps its exact index -- moving a SELL ahead of a
+        BUY or HIRE changes cash availability and forks the whole production
+        trajectory, which is a much larger and unmeasured change;
+      - same SELL products and same quantities; nothing is created, resized,
+        split or dropped;
+      - only slots below the engine's 10-order cap participate, so the set of
+        orders that actually reaches the engine is unchanged.
+    """
+    if not inventory:
+        return orders
+    slots = [i for i, o in enumerate(orders[:_MAX_MARKET_ORDERS])
+             if isinstance(o, list) and len(o) >= 3 and o[0] == "SELL"]
+    if len(slots) < 2:
+        return orders
+    ranked = sorted((orders[i] for i in slots),
+                    key=lambda o: -sell_impact(o[1], o[2], inventory.get(o[1], 0)))
+    out = list(orders)
+    for slot, order in zip(slots, ranked):
+        out[slot] = order
+    return out
 
 
 class HeuristicPolicy:
@@ -16,7 +115,7 @@ class HeuristicPolicy:
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
                  strawberry_tiles=0, strawberry_plant_until=17,
                  haul_threshold=0, urgent_feed_prio=0,
-                 pasture_cap_before_land=99):
+                 pasture_cap_before_land=99, sell_impact_rank=False):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -84,6 +183,12 @@ class HeuristicPolicy:
         # upfront exactly, and it is threshold-sensitive: 10 and 15 both score
         # 0.0%, 11/12/13 win 83.8/85.0/71.2 on unseen seeds.
         self.pasture_cap_before_land = pasture_cap_before_land
+        # Rank the SELLs we have already decided on by self-inflicted price
+        # impact, biggest first. A mechanism, not a knob: it changes no target,
+        # creates no order and resizes nothing (see rank_sells_by_impact).
+        # False keeps v15's ordering exactly, so test_policy.py's
+        # byte-identical v8 streams are unaffected.
+        self.sell_impact_rank = sell_impact_rank
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
         # Seed costs are engine facts, not knobs -- carry every crop main.py
@@ -278,4 +383,7 @@ class HeuristicPolicy:
                 orders.append(["BUY_ANIMAL", a, 1])
                 budget -= cost
 
+        if self.sell_impact_rank:
+            market = ctx.get("market") or {}
+            orders = rank_sells_by_impact(orders, market.get("inventory") or {})
         return orders
