@@ -1,0 +1,181 @@
+"""Re-run the rejected-delta table against a REAL opponent.
+
+Every ablation in NOTES was graded against `versions/frozen_v1x.py` (our own
+executor) or `versions/field_proxy_v2.py` (the cohort's constants inside our
+executor). Both are now known to be wrong in the same direction: v15 beats
+`field_proxy_v2` 100% at +$12.1k, and loses 0/40 to a real transcribed route at
+**-$40.6k**. The proxy is inverted by roughly $52k.
+
+Three verdicts in NOTES have already reversed when *capability* changed
+(strawberry, land, mid-season hauling). This sweep changes the *instrument*, by
+more than any of those capability changes -- so every delta rejected against the
+inverted proxy is worth exactly one re-test.
+
+Grading notes:
+
+  win% is useless here. Against a real route every variant we own scores 0.0%,
+  so the readout is our own mean bank and the margin (ours - theirs). Against a
+  fixed open-loop opponent our mean bank is the cleaner of the two: the route's
+  own bank moves only through market interaction.
+
+  Two independent routes are run. On v15 they agreed on the margin to within
+  $2, so a delta that moves one and not the other is noise.
+
+Route agents are GRADING OPPONENTS ONLY -- see the rules boundary in
+route_mine.py. Nothing here may be bundled into a submission.
+
+    python ablate_route.py --seeds 201-240
+    python ablate_route.py --seeds 261-300 --only cow8,land4   # confirm movers
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+
+import rollout
+
+VARIANT_DIR = os.path.join("runs", "route_variants")
+
+# The shipped incumbent. Deltas are applied one at a time on top of this.
+V15 = {
+    "strawberry_tiles": 39, "melon_tiles": 16, "wheat_tiles": 23,
+    "targets": {"COW": 7, "SHEEP": 9}, "land_quadrants": 3,
+    "hires_per_turn": 7, "wheat_buffer_mult": 1.3, "haul_threshold": 8,
+    "urgent_feed_prio": -1,
+}
+
+ROUTES = [
+    "versions/routes/route_90521196_s0.py",   # Kaito Fukami, rank 14, $163,446
+    "versions/routes/route_90617680_s1.py",   # Anton Shaniuk, rank 12, $158,564
+]
+
+DELTAS = {
+    # "baseline" is v15 itself, generated through the same template so the
+    # template cannot silently change the agent. Its margin anchors the sweep.
+    "baseline": {},
+    # The near-miss: 66.2%/62.5% head-to-head against v15, neutral on tapes,
+    # never shipped under the "don't trust our own lineage" rule.
+    "cow8": {"targets": {"COW": 8, "SHEEP": 9}},
+    "sheep6": {"targets": {"COW": 7, "SHEEP": 6}},
+    "herd_notebook": {"targets": {"COW": 8, "SHEEP": 6}},
+    "straw42": {"strawberry_tiles": 42},
+    "melon12": {"melon_tiles": 12},
+    "wheat31": {"wheat_tiles": 31},
+    # Rejected in FIVE separate regimes, every one against an inverted opponent.
+    "land4": {"land_quadrants": 4},
+    "land_day7": {"land_day": 7},
+    "hands14": {"hand_ramp": ((0, 4), (6, 6), (9, 12), (14, 14))},
+    # v16. Shipped, called a regression -- but the label is not significant
+    # (v15 vs v16 p=0.256) and v16 has since climbed 52.1 points to v15's 8.1.
+    "pasture11": {"pasture_cap_before_land": 11},
+    "pasture13": {"pasture_cap_before_land": 13},
+    "haul6": {"haul_threshold": 6},
+    "haul12": {"haul_threshold": 12},
+    # Price-impact SELL ranking: reorder only the contents of SELL slots we
+    # already decided to fill, biggest self-inflicted quote damage first. A
+    # mechanism rather than a knob -- the category the knob sweep showed is the
+    # only one with room left. Independently reimplemented (see policy.quote).
+    "sellrank": {"sell_impact_rank": True},
+    # The two mechanisms that gained margin in all four cells, measured
+    # together rather than assumed additive -- a bundle has lost here before
+    # with unanimous evidence for each of its parts.
+    "sellrank_land7": {"sell_impact_rank": True, "land_day": 7},
+    "sellrank_pasture11": {"sell_impact_rank": True, "pasture_cap_before_land": 11},
+    # Rank 1's whole build. A reference point, not a ship candidate.
+    "seb_bundle": {"strawberry_tiles": 42, "melon_tiles": 25, "wheat_tiles": 8,
+                   "targets": {"COW": 13, "SHEEP": 7},
+                   "land_quadrants": 4, "land_day": 4},
+}
+
+TEMPLATE = '''"""Route-gated ablation variant {name}: v15 with {delta}."""
+import main
+import policy
+
+POLICY = policy.HeuristicPolicy(**{knobs!r})
+
+
+def agent(obs):
+    return main.agent_with_policy(obs, POLICY)
+'''
+
+
+def write_variant(name, delta, directory=VARIANT_DIR):
+    knobs = dict(V15)
+    knobs.update(delta)
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, f"{name}.py")
+    with open(path, "w") as fh:
+        fh.write(TEMPLATE.format(name=name, delta=delta, knobs=knobs))
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seeds", default="201-240")
+    parser.add_argument("--only", default="", help="comma-separated delta names")
+    parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--out", default="runs/ablate_route.json")
+    args = parser.parse_args(argv)
+
+    low, high = (int(x) for x in args.seeds.split("-"))
+    seeds = range(low, high + 1)
+    wanted = args.only.split(",") if args.only else None
+    names = [n for n in DELTAS if wanted is None or n in wanted or n == "baseline"]
+    paths = {name: write_variant(name, DELTAS[name]) for name in names}
+
+    matchups = [(paths[n], r, seeds) for r in ROUTES for n in names]
+    results = rollout.duel_many(matchups, workers=args.workers)
+
+    by_route = {}
+    for (path, route, _), duel in zip(matchups, results):
+        name = os.path.basename(path)[:-3]
+        by_route.setdefault(route, {})[name] = duel
+
+    rows = []
+    for route, per_name in by_route.items():
+        base = per_name["baseline"]
+        base_margin = base["mean_a"] - base["mean_b"]
+        label = os.path.basename(route)[:-3]
+        print(f"\n=== vs {label} "
+              f"(baseline ${base['mean_a']:,.0f}, margin ${base_margin:,.0f}) ===")
+        print(f"{'delta':<16}{'games':>6}{'win%':>7}{'ours':>11}{'route':>11}"
+              f"{'margin':>11}{'vs base':>11}")
+        ordered = sorted(per_name, key=lambda n: -(per_name[n]["mean_a"]))
+        for name in ordered:
+            d = per_name[name]
+            margin = d["mean_a"] - d["mean_b"]
+            delta_base = d["mean_a"] - base["mean_a"]
+            flag = "" if name == "baseline" else ("  <<" if delta_base > 2000 else "")
+            print(f"{name:<16}{d['games']:>6}"
+                  f"{100.0 * d['wins_a'] / d['games']:>7.1f}"
+                  f"{d['mean_a']:>11,.0f}{d['mean_b']:>11,.0f}"
+                  f"{margin:>11,.0f}{delta_base:>+11,.0f}{flag}")
+            rows.append({
+                "route": label, "delta": name, "knobs": DELTAS[name],
+                "games": d["games"],
+                "win_pct": 100.0 * d["wins_a"] / d["games"],
+                "mean_ours": d["mean_a"], "mean_route": d["mean_b"],
+                "margin": margin, "vs_baseline": delta_base,
+                "seat_split": abs(d["mean_a_as_seat0"] - d["mean_a_as_seat1"]),
+            })
+
+    # A delta is only interesting if BOTH routes agree it moved.
+    print("\n=== agreed movers (both routes, > +$2,000 vs baseline) ===")
+    names_seen = {r["delta"] for r in rows}
+    any_agreed = False
+    for name in sorted(names_seen):
+        gains = [r["vs_baseline"] for r in rows if r["delta"] == name]
+        if name != "baseline" and len(gains) == len(ROUTES) and all(g > 2000 for g in gains):
+            any_agreed = True
+            print(f"  {name:<16}" + "  ".join(f"{g:+,.0f}" for g in gains))
+    if not any_agreed:
+        print("  none -- the executor has no headroom these knobs can reach")
+
+    with open(args.out, "w") as fh:
+        json.dump(rows, fh, indent=1)
+    print(f"\nwrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()
