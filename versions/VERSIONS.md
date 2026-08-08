@@ -15,6 +15,34 @@ rather than the win count.
 
 ---
 
+## v18 — 2026-08-08 — submitted, id `55346716`
+
+v17 + `pasture_cap_before_land=11`. Bundle `main.py + policy.py`, 17.1 KB.
+
+*(The v18 commit message cites `55332497`, which is v17's id — the submission
+had not been made when it was written. `55346716` is correct.)*
+
+`sellrank_pasture11` is the strongest configuration any instrument we own has
+measured: **+$6,749** margin over v15 on confirm seeds 281–300 against two real
+routes, and the only delta to gain our own bank in **all four** route × seed
+cells (+$5,971 … +$9,254).
+
+Shipped despite `pasture11` being v16's change — which the ladder now rates
+worse (970.3 over 66 episodes) — for three reasons, all stated in advance:
+
+1. the pair has **never been tested together** on the ladder; v16 was
+   `pasture11` alone and v17 was `sellrank` alone;
+2. the next submission evicts **v16**, our worst active agent, so the slot
+   costs nothing;
+3. it is informative either way — near **1020+** the route gate has real
+   predictive value; near **970** `pasture11` is genuinely bad and the route
+   gate is a better opponent but still not a ship oracle.
+
+173 tests. Bundle smoke-tested through the real Kaggle loader on holdout seeds
+31/37/44 (last callable `agent`, no `__file__`, 720 steps, only ACTIVE/DONE).
+
+---
+
 ## v17 — RESULT: null on the ladder (2026-08-08, 14h / 55 episodes)
 
 | | score | episodes | win% | our bank | opp bank |
