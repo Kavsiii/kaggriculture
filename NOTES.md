@@ -123,7 +123,7 @@ lever was two knobs away.
 | `mine_conditional.py` | Net revenue per product, spending, per-day capital curve, action mix by phase, routing — ours and theirs through one function. |
 | `ablate.py` | One-delta variants duelled against a REAL transcribed route (`route_mine.py`), reporting margin -- win% is 0.0% in every cell. Never bundle deltas. The old frozen_v14 + tape_gate version was deleted: it graded against `field_proxy_v2`, which is inverted by ~$52k. |
 | `rollout.duel_many` | 602 games/min, one pool. Never call `duel` in a loop. |
-| `versions/frozen_v14.py`, `versions/field_proxy_v2.py`, `versions/seb_proxy.py` | Frozen opponents. `frozen_v14` loads `policy_v14.py` **by path**, so unlike `frozen_v13.py` it cannot drift when `policy.py` changes. |
+| `versions/frozen_v14.py`, `versions/field_proxy_v2.py`, `versions/seb_proxy.py` | ⛔ **Do not grade with these** — the proxies are inverted by ~$52k and frozen self-duels cannot show denial. Kept only to reproduce historical numbers. Frozen opponents. `frozen_v14` loads `policy_v14.py` **by path**, so unlike `frozen_v13.py` it cannot drift when `policy.py` changes. |
 | `audit.py`, `diff_field.py` | Waste counters; both now use the corrected shed. |
 
 ### Traps that have already cost time
@@ -135,6 +135,59 @@ lever was two knobs away.
 - Never hold stock in the shed: cap is 100 and overflow is silently discarded.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
+
+## Instrument audit — every opponent this project has graded against (2026-08-08)
+
+Five instruments. Two mislead outright, one was right about magnitude and
+distrusted anyway, one is honest but measures a matchup we never play, and one
+was discarded by its own pre-registered test. Read this before believing any
+A/B in this file.
+
+| instrument | what it is | verdict |
+|---|---|---|
+| **self-duel** vs `frozen_vNN` | our executor against a frozen copy of itself | **misleads.** Both sides share an executor *and* a production profile, so prices move symmetrically and neither side can deny the other. This is why `cows 7→8` won 66%/62% here and loses in all four cells against a real route, and why v11 beat v10 100% while losing to the field 5–95. **Denial is invisible to a mirror match by construction.** |
+| **`field_proxy_v2` / `seb_proxy`** | the cohort's *constants* inside *our* executor | **INVERTED by ~$52,000.** v15 beats `field_proxy_v2` 100% (+$12.1k) and loses 0/40 (−$40.6k) to a real route. Carrying their knobs while running our worse executor makes a *weaker* opponent than the real thing, not a faithful one. |
+| **`tape_gate.py`** | open-loop replay of real cohort episodes | **right about magnitude, saturated on wins.** It always reported ~0/200 and a ~20% bank deficit, and the closed-loop route duel later confirmed the magnitude ($102k vs $141k). The file distrusted it for being open-loop — but the cohort's real agents are open-loop replays too, so that objection was weaker than believed. |
+| **`route_mine.py`** (2026-08-08) | a real transcribed top-30 route, closed-loop | **honest, and off-band.** Transcription is exact. But across 93 real ladder games we have **never played an opponent above 1,198** — this measures a matchup we never face. |
+| **band gate** (2026-08-08) | opponent seats from our own 28 games | **discarded by a pre-registered test.** See the band-gate section. Margin channel failed; win-rate channel passed on one point. |
+
+### The pattern, and the one rule worth carrying
+
+Every instrument that failed optimised **margin or bank**. The ladder pays
+**win rate**. When the band gate was read on both channels, margin said v17 was
++$1,994 (wrong — the ladder said null) and win rate said 31.7% vs 31.7% (right).
+
+**Grade on win rate. Treat every margin/bank figure in this file as
+directional at best.**
+
+### What this invalidates downstream
+
+Everything below the Phase 3 section was measured against a self-duel or an
+inverted proxy. Specifically **revoked**:
+
+- *"Add a field-proxy duel to every future gate"* — actively harmful; the proxy
+  is inverted. Use `ablate.py` against a real route.
+- v13's selection rationale (*"fitness is scored against `field_proxy.py`"*) —
+  v13 was selected against an inverted opponent.
+- the hand-ceiling search (*"12 is optimal, vs field-proxy on dev 261–300"*) —
+  measured against an inverted opponent; unverified.
+- every `100% vs field-proxy` / `vs NOTEBOOK proxy` row in the v11–v16 tables.
+
+These sections are **kept, not deleted** — the reasoning and the traps in them
+are still instructive, and this file's discipline is that findings are the
+artifact. They are simply no longer evidence of strength.
+
+> **Legend: a ⛔ in a results table marks a row measured against an inverted
+> proxy.** Treat that number as evidence about the proxy, not about the agent.
+> Every such row below this section has been marked; nothing was deleted.
+
+### How to grade a change from here
+
+1. `ablate.py` against a real transcribed route (`route_mine.py write …`).
+2. Read **win rate**, not margin, not bank.
+3. Ship only if the expected effect is **>10pp of win rate** — the ladder needs
+   ~40 submissions to resolve 5pp, and v17 is the worked example: positive in
+   6 of 6 simulated cells, null on the ladder.
 
 ## ⚠️⚠️ The top of the leaderboard replays a route. It does not run a policy. (2026-08-08)
 
@@ -186,7 +239,7 @@ was never recorded on:
 |---|---|---|---|---|---|
 | route 90521196 s0 | 40 | **0.0** | $100,557 | $141,156 | **−$40,599** |
 | route 90617680 s1 | 40 | **0.0** | $103,566 | $144,163 | **−$40,597** |
-| `field_proxy_v2` | 40 | 100.0 | $116,473 | $104,351 | +$12,122 |
+| `field_proxy_v2` | 40 | 100.0 | $116,473 | $104,351 | +$12,122 ⛔ |
 
 Two independent routes agree on the margin to within **$2**, and reproduce the
 $141k cohort bank this file measured from tapes. **The tape gate was right about
@@ -845,7 +898,7 @@ wheat PICKUP at the shed first — so every tile saved is paid twice a day.
 | vs frozen v15, dev 261–300 (unseen) | **83.8%** — $112,826 vs $110,222 |
 | vs frozen v15, **holdout 31–50** | **85.0%** — $113,696 vs $111,278, split $954 |
 | vs frozen v14, **holdout 31–50** | **97.5%** — $114,964 vs $108,733 |
-| vs NOTEBOOK / SEB proxy, holdout | **100% / 100%** |
+| vs NOTEBOOK / SEB proxy, holdout | **100% / 100%** ⛔ |
 | vs 100 real cohort tapes | 0/200; mean $102,133 → **$106,649** |
 
 Self-play median $103,924 → $120,412.
@@ -878,7 +931,7 @@ priority over everything else.
 | vs frozen v14, dev 201–240 | **85.0%** — $111,949 vs $109,556 |
 | vs frozen v14, dev 261–300 (unseen) | **83.8%** — $111,052 vs $108,513 |
 | vs frozen v14, **holdout 31–50** | **80.0%** — $108,238 vs $106,115, split $598 |
-| vs NOTEBOOK proxy / SEB proxy, holdout | **100% / 100%** |
+| vs NOTEBOOK proxy / SEB proxy, holdout | **100% / 100%** ⛔ |
 | vs 100 real cohort tapes | still 0/200; mean $99,699 → **$102,133** |
 
 **Animal losses go 1.50/episode → 0.00.** Crop deaths are unchanged (31.25 →
@@ -1322,7 +1375,7 @@ Built a **field-proxy** opponent — `HeuristicPolicy` with the field's
 6, 3 quadrants, land day 7) — and duelled our whole lineage against it,
 both seats:
 
-| Agent | vs field-proxy (holdout 31–50) | vs field-proxy (dev 261–300) |
+| Agent | vs field-proxy (holdout 31–50) | vs field-proxy (dev 261–300) ⛔ |
 |---|---|---|
 | v8 | 0.0% | 0.0% |
 | v10 | 0.0% | 0.0% |
@@ -1334,7 +1387,12 @@ whole ranking ladder was measuring the wrong thing. The proxy is if anything
 *optimistic* about us: it runs in our executor, and the field's real
 productive-action share (38.9%) beats ours (33.9%).
 
-**Add a field-proxy duel to every future gate.** Beating the previous
+**⛔ REVOKED 2026-08-08 — `field_proxy_v2` is INVERTED by ~$52k. Beating it
+is evidence of nothing; v15 wins 100% here and loses 0/40 to a real route.
+Use `ablate.py` against a transcribed route instead. See the instrument
+audit at the top of this file.**
+
+~~Add a field-proxy duel to every future gate.~~ Beating the previous
 version is necessary and nowhere near sufficient.
 
 ## ⚠️ The idling is mostly correct. Stop trying to fill it. (2026-08-07)
@@ -1474,7 +1532,7 @@ it: `>=2`, `>=4`, `>=6` all still lose; `>=8` wins; `>=10`, `>=12` are neutral.
 | vs frozen v13, dev 201–240 | **88.8%** — $112,812 vs $109,243 |
 | vs frozen v13, dev 261–300 (unseen) | **82.5%** — $109,004 vs $105,875 |
 | vs frozen v13, **holdout 31–50** | **85.0%** — $106,569 vs $103,630, seat split 0.9% |
-| vs `field_proxy`, holdout | **100%** — $118,446 vs $107,317 |
+| vs `field_proxy`, holdout | **100%** — $118,446 vs $107,317 ⛔ |
 | vs **real field tapes** | still 0/28, but our median rises **$107,456 → $112,251** |
 
 Waste is equal or better on every Class A counter: crop deaths 32.2 → 31.2,
@@ -1498,11 +1556,13 @@ Prior best public score: **878.5** (v10). Standing before this submission:
 
 `runs/cmaes_v3`. Same searcher as v12, one change that mattered: **fitness
 is scored against `field_proxy.py`, not against our own incumbent.**
+> ⛔ **2026-08-08: that opponent is INVERTED by ~$52k, so v13 was selected
+> against a weaker-than-real opponent. The knobs it found are not validated.**
 Selected on dev seeds 201–240 and 261–300; holdout confirmatory only.
 
 | Opponent (holdout 31–50, both seats) | v13 | v12 |
 |---|---|---|
-| **field-proxy** | **100%** (40/40), $118,203 vs $108,109 | 85% |
+| **field-proxy** | **100%** (40/40), $118,203 vs $108,109 | 85% ⛔ |
 | v12 | 60.0%, $108,040 vs $106,943 | — |
 | v10 | 100%, $101,105 vs $78,389 | 100% |
 
@@ -1576,7 +1636,8 @@ So two thirds of our idling is *correct* — the farm is fully serviced and
 there is genuinely nothing to do. Labour demand is spiky (watering and
 harvest come in bursts); we size for the peak and idle off-peak.
 
-**Hand ceiling is already optimal at 12** — `hand_ramp` was never in
+**Hand ceiling is already optimal at 12** *(⛔ measured vs the INVERTED
+field-proxy; unverified against a real opponent)* — `hand_ramp` was never in
 `KNOB_SPACE`, so this was the first time it was searched. vs field-proxy on
 dev 261–300: ceiling 8 → 17.5%, **10 → 100%**, **12 → 98.8%**, 14 → 40.0%,
 16 → 0.0%, 20 → 0.0% (mean $5,178 — bankrupted by hire costs). Not
@@ -1620,7 +1681,7 @@ v11 on dev seeds 201–240), selected on dev seeds only.
 |---|---|
 | vs v11, unseen dev 261–300 | **100%** |
 | vs v11, untouched holdout 31–50 | **100%** (40/40), $119,058 vs $109,303 |
-| vs field-proxy | **85%** on both dev and holdout |
+| vs field-proxy | **85%** on both dev and holdout ⛔ |
 | Seat split (holdout) | 0.9% |
 | Bundle via real Kaggle loader | clean, zero ERROR statuses |
 
