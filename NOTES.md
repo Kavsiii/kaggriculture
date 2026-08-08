@@ -1,5 +1,19 @@
 # Kaggriculture — Ground Truth & Strategy Notes
 
+> ## ⚠️ EVERY ABLATION NUMBER BELOW DATED BEFORE 2026-08-08 WAS MEASURED
+> ## AGAINST AN INVERTED OPPONENT.
+>
+> `field_proxy_v2` — the opponent most of this file's ablations were graded
+> against — is **inverted by ~$52,000**. v15 beats it 100% (+$12.1k) and loses
+> **0/40 at −$40.6k** to a real transcribed route. Self-duels against our own
+> frozen versions mislead the same way, for the same reason: both sides share an
+> executor and a production profile.
+>
+> Concretely, this already flipped `cows 7→8` (66%/62% against our own lineage,
+> loses margin in all four cells against real routes) and closed the knob space
+> for real. **Treat every win percentage in the historical sections as
+> directional at best, and re-measure with `ablate.py` before acting on one.**
+>
 > **2026-08-08 — READ THE ROUTE-REPLAY SECTION FIRST.** The top of the
 > leaderboard replays a transcribed 719-action route rather than running a
 > policy, and every version we own loses **0/40** to a real one at −$40.6k. That
@@ -464,6 +478,63 @@ including the atomic PLANT rule.
 per-turn time budget with fallback to the reactive path on overrun (a step over
 `actTimeout` forfeits the episode, which is far worse than a weak strategy),
 and bundling fastsim.
+
+## We never play the opponents we grade against (2026-08-08)
+
+Across **93 real ladder games** with a known opponent rating:
+
+| opponent rating | games | our win% | mean margin |
+|---|---|---|---|
+| under 900 | 21 | **100.0** | +$39,272 |
+| 900–1000 | 35 | 65.7 | +$7,105 |
+| 1000–1100 | 29 | **37.9** | −$8,542 |
+| 1100–1500 | 8 | **0.0** | −$25,828 |
+| 1500+ | **0** | — | — |
+
+**We have never played an opponent rated above 1,198.** Matchmaking pins us to
+900–1200, so the top-30 route — the only opponent we now trust — is a matchup we
+never actually face. Three consequences:
+
+1. **The route gap is corroborated, not inverted.** Losing 0/8 at −$25,828 to
+   merely 1100–1500 play extrapolates cleanly to 0/40 at −$40,600 against a
+   top-30 route. That instrument is honest.
+2. **Our rating is converged, not immature.** ~1020 is where our win rate crosses
+   50%. The hope that rank 944 was mostly youth is dead; if anything the 37.9% at
+   our own band says we drift down.
+3. **The decision-relevant gap is −$8,542, not −$40,600.**
+
+### The band-matched gate, and why it was discarded
+
+Opponents built from the OPPONENT seat of our own 28 recorded games
+(`route_mine.write_route_agent(..., replay_dir="episodes/ours")`; transcription
+exact 6/6). A test was **pre-registered before running it**: calibrate against
+the known ladder result, then back-test v17 — *if the gate reads v17 positive it
+is the old instrument rescaled and must be discarded.*
+
+| | band gate | | top-30 route | |
+|---|---|---|---|---|
+| | win% | margin | win% | margin |
+| v15 | 31.7 | −$273 | 0.0 | −$38,547 |
+| v17 | **31.7** | **+$1,721 (+1,994)** | 0.0 | −$37,130 |
+| v18 | 35.8 | +$5,694 (+5,967) | 0.0 | −$35,081 |
+
+**On margin it failed: v17 reads +$1,994 → the kill switch fired.** Calibration
+confirms it — the gate reports −$273 where the ladder reports −$8,542, off by
+$8,269. Two causes, both ours: the three band opponents were chosen as the
+**strongest three** tapes rather than a representative sample, and **a tape
+replayed off-seed plays worse than the live agent did**, so band-level tape
+opponents are systematically flattered. Top-30 routes hid this because they
+crush us regardless.
+
+**On win rate it was correct** — v17 at 31.7% against v15's 31.7%, null,
+matching the ladder. That is one confirmed point on a strength-biased
+three-tape sample, not a validated instrument, and rescuing the gate on the one
+metric that survived is precisely the post-hoc move the pre-registration existed
+to block. Discarded.
+
+**The durable finding: margin is the misleading metric and always was.** Every
+instrument this project has trusted optimised margin or bank. The ladder pays
+win rate. Grade on win rate.
 
 ## ES over the knob space against a mixed pool — overfit, not shipped (2026-08-07)
 

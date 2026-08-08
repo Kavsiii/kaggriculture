@@ -67,7 +67,7 @@ import os
 import replay_imitation
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPLAY = os.path.join(_HERE, "..", "..", "episodes", "top25", "{episode}.json.gz")
+_REPLAY = os.path.join(_HERE, "..", "..", "{replay_dir}", "{stem}.json.gz")
 
 with gzip.open(_REPLAY, "rt") as _fh:
     _ROUTE = replay_imitation.tape_actions(json.load(_fh), {seat})
@@ -118,15 +118,25 @@ def validate(episode):
     return replay_imitation.validate_tape_replay(_replay(episode))
 
 
-def write_route_agent(episode, seat, out_dir=ROUTE_DIR):
-    """Emit an importable route agent for one recorded player-seat."""
+def write_route_agent(episode, seat, out_dir=ROUTE_DIR, replay_dir=CACHE_DIR,
+                      stem=None, name=None):
+    """Emit an importable route agent for one recorded player-seat.
+
+    `replay_dir`/`stem` allow sourcing from anywhere -- in particular from
+    `episodes/ours`, whose OPPONENT seats are agents at the 900-1200 rating
+    band matchmaking actually gives us. Grading against a top-30 route measures
+    a matchup we have never once played (0 games above 1,198 across 93 real
+    games); grading against this band measures the one we win or lose on.
+    """
     rows = {r["episodeId"]: r for r in load_manifest()}
     row = rows.get(str(episode), {})
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, f"route_{episode}_s{seat}.py")
+    path = os.path.join(out_dir, f"{name or ('route_' + str(episode))}_s{seat}.py")
     with open(path, "w") as fh:
         fh.write(_TEMPLATE.format(
             episode=episode,
+            stem=stem if stem is not None else episode,
+            replay_dir=replay_dir,
             seat=seat,
             team=row.get("cohortTeamName", "?"),
             rank=row.get("cohortRank", "?"),
