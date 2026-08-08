@@ -147,11 +147,56 @@ def _build_policy():
     # Not resubmitted: the leaderboard already scores our best ACTIVE
     # submission, v15 holds 1017.8, and re-uploading the same code would only
     # start a third agent at 600.
+    # v17 = v15 + sell_impact_rank. The first change graded against a REAL
+    # opponent: a transcribed top-30 route (`route_mine.py`), which reproduces
+    # the cohort's $141k bank and beats every version we own 0/40. Against it
+    # `field_proxy_v2` is inverted by ~$52k, so every earlier ablation in
+    # NOTES was graded with the sign flipped.
+    #
+    # Among the SELLs we have ALREADY decided to make, commit the one that
+    # craters its own quote hardest first: I = q * max(0, p(s) - p(s+q)). The
+    # market is one shared inventory, so after our order lands the price is
+    # lower for both players. Nothing is created, resized or dropped and no
+    # non-SELL order moves -- see policy.rank_sells_by_impact.
+    #
+    #   margin vs 2 real routes, dev 201-240 / unseen 261-300 / holdout 31-50
+    #     +$1,417  +$3,693  |  +$2,988  +$3,843  |  +$3,517  +$1,474
+    #   positive in 6 of 6 cells; mechanism verified firing (35 of 36
+    #   eligible turns reordered, 796 units promoted, over a full episode)
+    #
+    # Win rate against those routes stays 0/80 -- they bank $141k to our
+    # $103k. The route gate is a CEILING test; our real ladder opponents sit
+    # near 950 rating, where v15 already wins 62.5%.
+    #
+    # v18 = v17 + pasture_cap_before_land=11.
+    #
+    # v17 RESULT: null. 1017.4 after 55 episodes against v15's frozen 1021.8,
+    # win rate 59.3% against 60.5%. Exactly as predicted before shipping -- a
+    # $1.4-3.8k margin gain against a -$38k deficit was never resolvable on
+    # the ladder. Do not ship changes that small again.
+    #
+    # pasture_cap_before_land=11 is v16's change, which the ladder now rates
+    # WORSE with 66 episodes (970.3, 52.3% lifetime, 42.1% in the window it
+    # shared with v17). Included anyway, deliberately, because:
+    #
+    #   - `sellrank_pasture11` is the strongest configuration any instrument
+    #     we own has measured: +$6,749 margin over v15 on confirm seeds
+    #     281-300 vs two real routes, and the only delta to gain our own bank
+    #     in all four route x seed cells;
+    #   - the two were never tested TOGETHER on the ladder -- v16 was
+    #     pasture11 alone and v17 was sellrank alone;
+    #   - the next submission evicts v16 (oldest active, 970.3, contributing
+    #     nothing), so the slot costs us nothing.
+    #
+    # It is informative either way. Near 1020+ and the route gate has real
+    # predictive value; near 970 and pasture11 is genuinely bad and the route
+    # gate is a better opponent but still not a ship oracle.
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
-        urgent_feed_prio=-1,
+        urgent_feed_prio=-1, sell_impact_rank=True,
+        pasture_cap_before_land=11,
     )
 
 
