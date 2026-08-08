@@ -107,7 +107,7 @@ lever was two knobs away.
 | `tape_gate.py` | The only unsaturated benchmark. Pass a `.txt` tape list, never a directory — "first N of a directory" changes set as the cache grows and produced an $11k phantom here. |
 | `tools/fetch_episodes.py` | leaderboard → team-submissions → episodes → replay, all official CLI. |
 | `mine_conditional.py` | Net revenue per product, spending, per-day capital curve, action mix by phase, routing — ours and theirs through one function. |
-| `ablate.py` | Generates one-delta variants and duels them. Never bundle deltas. |
+| `ablate.py` | One-delta variants duelled against a REAL transcribed route (`route_mine.py`), reporting margin -- win% is 0.0% in every cell. Never bundle deltas. The old frozen_v14 + tape_gate version was deleted: it graded against `field_proxy_v2`, which is inverted by ~$52k. |
 | `rollout.duel_many` | 602 games/min, one pool. Never call `duel` in a loop. |
 | `versions/frozen_v14.py`, `versions/field_proxy_v2.py`, `versions/seb_proxy.py` | Frozen opponents. `frozen_v14` loads `policy_v14.py` **by path**, so unlike `frozen_v13.py` it cannot drift when `policy.py` changes. |
 | `audit.py`, `diff_field.py` | Waste counters; both now use the corrected shed. |

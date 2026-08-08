@@ -13,7 +13,7 @@ import copy
 
 import lookahead
 import main
-import plan_search
+import rollout
 import pytest
 
 SEED = 281
@@ -23,7 +23,7 @@ OPPONENT = "versions/routes/route_90521196_s0.py"
 
 @pytest.fixture(scope="module")
 def opponent():
-    return plan_search._load_opponent(OPPONENT)
+    return rollout._load(OPPONENT)
 
 
 def test_reconstruction_is_exact(opponent):

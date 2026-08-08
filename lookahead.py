@@ -45,6 +45,7 @@ import copy
 import sys
 
 import fastsim
+import rollout
 
 TURNS_PER_DAY = 24
 BOARD_SIZE = 10
@@ -188,9 +189,8 @@ def _v18():
 
 
 def cmd_verify(args):
-    import plan_search
     agent = _v18()
-    opponent = plan_search._load_opponent(args.opponent)
+    opponent = rollout._load(args.opponent)
     steps = list(range(args.first, 719, args.every))
     print(f"verifying state reconstruction at {len(steps)} steps of a real "
           f"episode (seed {args.seed})")
