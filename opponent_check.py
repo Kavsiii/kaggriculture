@@ -1,4 +1,15 @@
-"""Is a simulated opponent worth training or grading against?
+"""⛔ RETIRED 2026-08-09 -- DO NOT GRADE WITH THIS.
+
+The kill criteria in `kill_check.py` returned RETIRE: v18 read 48.6% win
+rate on 72 ladder episodes against a 60.5% floor.
+
+This gate's own ground truth -- the ordering v15 > v14 > v16 -- was never
+statistically significant (p=0.256 / 0.354 / 0.809), and with more episodes
+v16 resolved clearly worse. Every opponent 'failing' this gate may have been
+failing to reproduce a coin flip. Kept only to reproduce historical numbers;
+see the instrument audit at the top of NOTES.md.
+
+Is a simulated opponent worth training or grading against?
 
 v16 beat v15 on every gate we owned and lost on the leaderboard. The cause was
 not a bad metric, it was a bad opponent: we duel our executor against itself,

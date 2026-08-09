@@ -136,6 +136,58 @@ lever was two knobs away.
 - Rating score ≠ bank. The 600→3000 climb is rating maturation: the whole field's median moved 669→2767 over the same days. Compare banks.
 - Seeds 31–50 are holdout. Dev seeds 201–300.
 
+## FINAL: v18 read RETIRE. Building is over. (2026-08-09)
+
+`kill_check.py` evaluated the council's pre-registered criteria and returned
+**RETIRE** — 48.6% win rate on 72 episodes, against a floor of 60.5%.
+
+| version | score | episodes | win% | what it was |
+|---|---|---|---|---|
+| **v15** | **1021.8** | 39 | **60.5** | **our best agent, ever** |
+| v18 | 1015.9 | 72 | 48.6 | v17 + pasture11 — the strongest config any instrument measured |
+| v17 | 974.8 | 55 | 59.3 | price-impact SELL ranking |
+| v16 | 970.3 | 66 | 52.3 | pasture11 alone |
+
+v18's trajectory was **1120 → 1036.5 → 1015.9** as episodes accrued — the same
+monotonic decline v16 and v17 showed. Early ladder readings inflate; nothing
+below ~40 episodes should ever have been read.
+
+**This is the third consecutive simulated gate to point the wrong way.**
+`field_proxy_v2` was inverted by $52k. The band gate failed its own
+pre-registered margin test. And now the route gate — the honest one — rated
+`sellrank_pasture11` strongest of everything it ever measured (+$6,749 margin,
+positive in all four route × seed cells) and the ladder came back **11.9pp
+worse than v15**.
+
+The pattern is now unambiguous and is the single most important thing in this
+file:
+
+> **No simulator we have built, however faithful its opponent, has ever
+> predicted a ladder outcome for a change of this size.** Four instruments,
+> four failures. The only signal that has never lied is a submitted episode
+> read at ≥40 games.
+
+### What the RETIRE branch means, and what was done
+
+1. Instruments retired — `field_proxy.py`, `versions/field_proxy_v2.py`,
+   `versions/seb_proxy.py`, `opponent_check.py` carry retirement banners.
+   `route_mine.py` and `ablate.py` stay for the record but grade nothing.
+2. Measurement work stopped. No further ablation, no further search.
+3. **v15 is the agent.** Lock it as the primary Final Submission.
+
+### The one action left
+
+**Select the two Final Submissions in the Kaggle web UI by 2026-09-16** — there
+is no CLI for it (`kaggle competitions` exposes no final/select verb). Primary:
+**v15 (`55316402`, 1021.8)**, our best result. Second: v18 (`55346716`, 1015.9)
+or v17 — both are near-identical and the slot is diversification, not upside.
+
+⚠️ **Verify at selection time that v15 is still selectable.** It is currently
+evicted (its episodes stopped when v17 was submitted), and whether an inactive
+submission can be nominated as a Final is untested. If it cannot, that is the
+one circumstance that would justify re-submitting v15 — accepting that it
+restarts at 600 and may not recover 1021.8.
+
 ## What is closed, with its evidence (standing table, 2026-08-08)
 
 Every row carries its sample size. A row is reopened only by the capability or

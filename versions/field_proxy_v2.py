@@ -1,3 +1,17 @@
+"""⛔ RETIRED 2026-08-09 — DO NOT GRADE WITH THIS.
+
+The kill criteria in `kill_check.py` returned RETIRE: v18 read 48.6% win rate
+on 72 ladder episodes against a 60.5% floor. Four instruments have now been
+built and all four failed to predict a ladder outcome — this one worst of all.
+
+Inverted by roughly $52,000 — see field_proxy.py. Most of the ablation
+numbers in NOTES dated before 2026-08-08 were graded against this and are
+directional at best.
+
+Kept only so the historical numbers in NOTES.md can be reproduced. See the
+instrument audit at the top of NOTES.md before using anything here.
+"""
+
 """The 2026-08-07 leaderboard, as two duel opponents.
 
 `field_proxy.py` carries the 2026-08-04 notebook and imports the live `main`,

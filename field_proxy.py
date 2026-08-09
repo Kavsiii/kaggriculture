@@ -1,3 +1,19 @@
+"""⛔ RETIRED 2026-08-09 — DO NOT GRADE WITH THIS.
+
+The kill criteria in `kill_check.py` returned RETIRE: v18 read 48.6% win rate
+on 72 ladder episodes against a 60.5% floor. Four instruments have now been
+built and all four failed to predict a ladder outcome — this one worst of all.
+
+This proxy carries the cohort's CONSTANTS inside OUR executor, which is a
+weaker opponent than the real thing, not a faithful one: v15 beats it 100%
+(+$12.1k) and loses 0/40 (-$40.6k) to a real transcribed route. It is
+INVERTED by roughly $52,000. It also imports `main`, so changing the
+executor moves the opponent.
+
+Kept only so the historical numbers in NOTES.md can be reproduced. See the
+instrument audit at the top of NOTES.md before using anything here.
+"""
+
 """The public field's strategy, as a duel opponent.
 
 Beating the previous version of our own agent turned out to prove almost
