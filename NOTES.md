@@ -23,6 +23,15 @@
 
 ## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
+> **2026-08-14 — the finals pair is set and the work is done.** Building is
+> retired (RETIRE reprinted at 162 episodes) and v15 has been re-submitted as
+> **`55502125`**, so the latest two submissions — which are what this
+> competition uses for final evaluation, automatically, with no selection step —
+> are **v15 (`55502125`) + v18 (`55346716`)**. **Do not submit again**; the next
+> submission evicts v18 and breaks the pair. Final Submission Deadline is
+> **2026-09-30**, not the 09-16 this file used to claim. See "The one action
+> left was based on a mechanism that does not exist".
+
 **Shipped: v17** (`55332497`, submitted 2026-08-08) — v15 + price-impact SELL ranking.
 v15 (`55316402`) holds public **1025.9**, rank ~944/2650, and is our best scored agent.
 v16 was submitted and is a **regression** (937.2); the repo is reverted to v15.
@@ -152,6 +161,23 @@ v18's trajectory was **1120 → 1036.5 → 1015.9** as episodes accrued — the 
 monotonic decline v16 and v17 showed. Early ladder readings inflate; nothing
 below ~40 episodes should ever have been read.
 
+**Re-checked 2026-08-14, five days on. RETIRE reprinted, harder** — v18 is now
+**42.6% on 162 episodes** (score 928.2). The decay did not stop where the
+verdict was called:
+
+| version | at RETIRE (08-09) | 08-14 | episodes |
+|---|---|---|---|
+| v15 (`55316402`) | 1021.8 | **1021.8 — frozen, evicted** | 39 |
+| v18 | 1015.9 | **928.2** | 162 |
+| v17 | 974.8 | **916.8** | 55 |
+| v16 | 970.3 | 970.3 | 66 |
+
+The same run settled the other live criterion early: **PREMISE holds.** Across
+162 episodes v18 met exactly **1** opponent rated above 1250, against a
+threshold of 5, with a mean opponent rating of 1,000. "We never play the top" is
+confirmed at nearly double the sample that first established it, and the
+2026-09-01 premise check no longer needs revisiting.
+
 **This is the third consecutive simulated gate to point the wrong way.**
 `field_proxy_v2` was inverted by $52k. The band gate failed its own
 pre-registered margin test. And now the route gate — the honest one — rated
@@ -175,18 +201,66 @@ file:
 2. Measurement work stopped. No further ablation, no further search.
 3. **v15 is the agent.** Lock it as the primary Final Submission.
 
-### The one action left
+### ⛔ The one action left was based on a mechanism that does not exist (2026-08-14)
 
-**Select the two Final Submissions in the Kaggle web UI by 2026-09-16** — there
-is no CLI for it (`kaggle competitions` exposes no final/select verb). Primary:
-**v15 (`55316402`, 1021.8)**, our best result. Second: v18 (`55346716`, 1015.9)
-or v17 — both are near-identical and the slot is diversification, not upside.
+**There is no Final Submission selection in this competition.** The section
+below originally said to nominate two submissions in the web UI by 2026-09-16.
+That is wrong on both the mechanism and the date, and acting on it would have
+sent our two worst agents to the finals. Corrected from the competition's own
+Evaluation section:
 
-⚠️ **Verify at selection time that v15 is still selectable.** It is currently
-evicted (its episodes stopped when v17 was submitted), and whether an inactive
-submission can be nominated as a Final is untested. If it cannot, that is the
-one circumstance that would justify re-submitting v15 — accepting that it
-restarts at 600 and may not recover 1021.8.
+> "only the latest 2 submissions are tracked. The latest 2 submissions are also
+> used for final leaderboard evaluation."
+
+There is no CLI verb because there is no UI control either — the Submissions
+page carries no selection element at all (checked 2026-08-14, accessibility
+tree included). **Finals are automatic: whatever your latest two submissions
+are at the deadline.** The eviction badge on older rows marks exactly this.
+
+The real timeline, also from the official Overview:
+
+| date | what |
+|---|---|
+| 2026-09-23 | Entry + team merger deadline — rules acceptance only |
+| **2026-09-30** | **Final Submission Deadline.** Submissions lock. |
+| 2026-10-01 → ~10-15 | games continue, then a final Bradley-Terry tournament produces the final leaderboard |
+
+`kill_check.py`'s `LOCK FINALS = 2026-09-16` was invented and is corrected there
+too. We had 47 days, not 33.
+
+**Why this mattered.** Our latest 2 were v18 (928.2) and v17 (916.8) — the two
+decayed regressions. v15 (`55316402`, 1021.8) had been evicted and *could not be
+nominated into the finals by any means*. Re-submitting it was never a
+contingency; it was the only way for our best agent to compete.
+
+### What was done, 2026-08-14
+
+**v15 re-submitted as `55502125`.** The active pair — and therefore the finals
+pair — is now **v15 (`55502125`) + v18 (`55346716`)**. v17 was evicted. v18 was
+deliberately left alone so it keeps its 162 episodes instead of restarting.
+
+⚠️ **Do not submit again.** Any further submission evicts v18 and changes the
+finals pair. The pair is correct as it stands.
+
+**Build provenance.** The bundle was rebuilt from the v15 ship commit
+`cfe8024`, **not from the working tree.** `a680b51` ("revert to v15") did not
+restore v15's source: it kept v16's `pasture_cap_before_land` plumbing and
+rewrote the dying-tile water branch from `if dying / elif in_window` to
+`if in_window / elif dying`. That rewrite is behaviourally identical *only*
+because `urgent_water_prio=0` collapsed both branches to prio 0 — a coincidence,
+not a revert. Verified: `cfe8024:policy.py` is byte-identical to
+`versions/policy_v15.py`, and `cfe8024:main.py` matches `versions/frozen_v15.py`
+except for the frozen-import shim. Bundle is 13,096 bytes, `main.py` +
+`policy.py` at root, validated through the real loader (seed 31, both DONE,
+$101,111 / $104,104), with an injected-fault run confirming the validator
+actually goes red.
+
+⚠️ **Expect 1021.8 not to reproduce.** It was recorded at **39 episodes** and
+then froze when eviction stopped v15's games — one below this file's own
+≥40-episode readability floor. Every sibling allowed to keep playing decayed
+monotonically to 920–970. The re-submitted v15 will most likely settle in that
+band, and that is its true strength, not a regression. Nothing follows from it:
+it is still the best agent we have, and the finals pair does not change.
 
 ## What is closed, with its evidence (standing table, 2026-08-08)
 

@@ -31,6 +31,19 @@ Criteria, verbatim from the verdict:
   FINALS    both Final Submissions selected and confirmed by 09-16. This date
             does not move; an unlocked Final at the deadline forfeits
             everything already earned.
+
+CORRECTION, 2026-08-14: the FINALS criterion above describes a mechanism this
+competition does not have. There is no Final Submission selection -- no CLI
+verb and no UI control. Per the official Evaluation section, "the latest 2
+submissions are also used for final leaderboard evaluation", automatically.
+The 09-16 date was invented; the real Final Submission Deadline is 2026-09-30,
+after which games run for ~2 weeks and a Bradley-Terry tournament produces the
+final leaderboard.
+
+The criterion is therefore satisfied by controlling which two submissions are
+latest, which was done on 2026-08-14: v15 was re-submitted as 55502125, making
+the finals pair v15 (55502125) + v18 (55346716). Submitting again would evict
+v18 and break that pair.
 """
 from __future__ import annotations
 
@@ -55,8 +68,8 @@ DEADLINES = {
     "read v18": dt.date(2026, 8, 22),
     "premise check": dt.date(2026, 9, 1),
     "v18 unreadable": dt.date(2026, 9, 9),
-    "LOCK FINALS": dt.date(2026, 9, 16),
-    "competition ends": dt.date(2026, 9, 23),
+    "FINAL SUBMISSION DEADLINE": dt.date(2026, 9, 30),
+    "entry/merger deadline": dt.date(2026, 9, 23),
 }
 
 
@@ -170,7 +183,7 @@ def main(argv=None):
     for label, when in DEADLINES.items():
         left = (when - today).days
         flag = "  <-- OVERDUE" if left < 0 else ""
-        print(f"  {label:<18}{when}  ({left:+d} days){flag}")
+        print(f"  {label:<26}{when}  ({left:+d} days){flag}")
     return 0
 
 
