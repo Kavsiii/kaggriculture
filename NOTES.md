@@ -109,6 +109,58 @@ Pre-registered before round 1, and not to be adjusted afterwards:
 = 94 points at 162 episodes). Adjacent pairs such as v16 970.3 vs v17 974.8 are
 inside the noise and were never significant — see the `opponent_check` finding.
 
+### The band gate failed its calibration. Fifth instrument, fifth failure.
+
+Built as specified — all usable opponent seats, not the strongest three. 24 of
+28 donors from `episodes/ours` replay to the dollar; 23 distinct teams; both
+seats; `python route_mine.py band` regenerates it. Then graded the four configs
+the ladder has already scored, one delta each, 960 games apiece over 24 routes:
+
+| config | delta | ladder score (episodes) | band Δwin | band rank | ladder rank |
+|---|---|---|---|---|---|
+| v18 | `sellrank_pasture11` | 928.2 (162) | **+2.9** | **1st** | 3rd |
+| v17 | `sellrank` | 916.8 (55) | +1.5 | 2nd | 4th |
+| v16 | `pasture11` | 970.3 (66) | +0.4 | 3rd | 2nd |
+| **v15** | baseline | **1021.8 (39)** | +0.0 | **4th** | **1st** |
+
+**The gate ranks our best agent last and our worst first.** It is close to a
+straight inversion of the ladder, and — the damning part — it is the *same*
+ordering the four already-retired instruments produced. A fifth independent
+construction reproducing the same error is evidence about the class of
+instrument, not about this one's wiring.
+
+Per the pre-registered rule this gate is now retired unbuilt: it joins the
+instrument audit and nothing is screened through it. **Ladder-only from here.**
+
+**But the sharpest finding is about the calibration itself.** Against the band
+pool v15 wins **44.1%**; across the 28 real games those routes were transcribed
+from, we won **12/28 = 42.9%**. The pool models our absolute standing to within
+1.2 percentage points and is still worthless for ranking our own variants.
+
+> **Absolute calibration is not differential validity.** Every instrument in
+> this file was checked — when it was checked at all — on whether it reproduced
+> our level. None was ever checked on whether it reproduced an *ordering*. That
+> is the single defect common to all five, and it is why "faithful opponent"
+> kept failing to mean "useful gate".
+
+### ⚠️ No matched-episode comparison exists for any pair in this lineage
+
+The calibration table above compares 39 episodes against 162. This file's own
+data shows score decaying monotonically with episodes — v18 read 1120 → 1036.5
+→ 1015.9 → 928.2 — so those four numbers are not on a common scale.
+
+That means **every ordering claim in this file is unresolved**, including "v16
+is a regression", "v17 is null", and "v18 is 11.9pp worse than v15". Each
+compares agents at different maturities. The 94-point v15↔v18 gap used as the
+calibration target above may itself be an artifact of v15 having been frozen at
+39 episodes.
+
+This does not rescue the band gate — an instrument that inverts the ladder's
+best and worst is not made useful by the reference being noisy — but it does
+mean the paired A/B protocol is the fix for a deeper problem than the one it
+was designed for. Round 1 will be **the first matched-episode comparison this
+project has ever run.**
+
 ### Experiment log
 
 | round | control | challenger | delta | status |
