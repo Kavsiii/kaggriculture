@@ -30,6 +30,7 @@ route_mine.py. Nothing here may be bundled into a submission.
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 
@@ -49,6 +50,20 @@ ROUTES = [
     "versions/routes/route_90521196_s0.py",   # Kaito Fukami, rank 14, $163,446
     "versions/routes/route_90617680_s1.py",   # Anton Shaniuk, rank 12, $158,564
 ]
+
+
+def band_routes():
+    """The opponent seats of our own games, built by `route_mine.py band`.
+
+    These are the population matchmaking actually gives us. Against the top-30
+    routes above every variant we own scores 0.0% at about -$35k, so win% there
+    carries no information and only margin can be read; here both channels
+    work, and win% is the one the ladder pays.
+    """
+    return sorted(glob.glob(os.path.join("versions", "routes", "band_*.py")))
+
+
+ROUTE_SETS = {"top30": lambda: ROUTES, "band": band_routes}
 
 DELTAS = {
     # "baseline" is v15 itself, generated through the same template so the
@@ -115,8 +130,16 @@ def main(argv=None):
     parser.add_argument("--seeds", default="201-240")
     parser.add_argument("--only", default="", help="comma-separated delta names")
     parser.add_argument("--workers", type=int, default=10)
+    parser.add_argument("--routes", default="band", choices=sorted(ROUTE_SETS),
+                        help="band = our own games' opponent seats (default); "
+                             "top30 = the off-band pool NOTES graded against")
     parser.add_argument("--out", default="runs/ablate.json")
     args = parser.parse_args(argv)
+
+    routes = ROUTE_SETS[args.routes]()
+    if not routes:
+        parser.error(f"no routes in set {args.routes!r} -- "
+                     f"run `python route_mine.py band` first")
 
     low, high = (int(x) for x in args.seeds.split("-"))
     seeds = range(low, high + 1)
@@ -124,7 +147,7 @@ def main(argv=None):
     names = [n for n in DELTAS if wanted is None or n in wanted or n == "baseline"]
     paths = {name: write_variant(name, DELTAS[name]) for name in names}
 
-    matchups = [(paths[n], r, seeds) for r in ROUTES for n in names]
+    matchups = [(paths[n], r, seeds) for r in routes for n in names]
     results = rollout.duel_many(matchups, workers=args.workers)
 
     by_route = {}
@@ -133,24 +156,27 @@ def main(argv=None):
         by_route.setdefault(route, {})[name] = duel
 
     rows = []
+    verbose = len(routes) <= 4
     for route, per_name in by_route.items():
         base = per_name["baseline"]
         base_margin = base["mean_a"] - base["mean_b"]
         label = os.path.basename(route)[:-3]
-        print(f"\n=== vs {label} "
-              f"(baseline ${base['mean_a']:,.0f}, margin ${base_margin:,.0f}) ===")
-        print(f"{'delta':<16}{'games':>6}{'win%':>7}{'ours':>11}{'route':>11}"
-              f"{'margin':>11}{'vs base':>11}")
+        if verbose:
+            print(f"\n=== vs {label} "
+                  f"(baseline ${base['mean_a']:,.0f}, margin ${base_margin:,.0f}) ===")
+            print(f"{'delta':<16}{'games':>6}{'win%':>7}{'ours':>11}{'route':>11}"
+                  f"{'margin':>11}{'vs base':>11}")
         ordered = sorted(per_name, key=lambda n: -(per_name[n]["mean_a"]))
         for name in ordered:
             d = per_name[name]
             margin = d["mean_a"] - d["mean_b"]
             delta_base = d["mean_a"] - base["mean_a"]
             flag = "" if name == "baseline" else ("  <<" if delta_base > 2000 else "")
-            print(f"{name:<16}{d['games']:>6}"
-                  f"{100.0 * d['wins_a'] / d['games']:>7.1f}"
-                  f"{d['mean_a']:>11,.0f}{d['mean_b']:>11,.0f}"
-                  f"{margin:>11,.0f}{delta_base:>+11,.0f}{flag}")
+            if verbose:
+                print(f"{name:<16}{d['games']:>6}"
+                      f"{100.0 * d['wins_a'] / d['games']:>7.1f}"
+                      f"{d['mean_a']:>11,.0f}{d['mean_b']:>11,.0f}"
+                      f"{margin:>11,.0f}{delta_base:>+11,.0f}{flag}")
             rows.append({
                 "route": label, "delta": name, "knobs": DELTAS[name],
                 "games": d["games"],
@@ -160,17 +186,35 @@ def main(argv=None):
                 "seat_split": abs(d["mean_a_as_seat0"] - d["mean_a_as_seat1"]),
             })
 
-    # A delta is only interesting if BOTH routes agree it moved.
-    print("\n=== agreed movers (both routes, > +$2,000 vs baseline) ===")
+    # Pooled across the route set. Against the band this is the readout that
+    # matters: win% is the channel the ladder pays, and a single route is one
+    # opponent's idiosyncrasy rather than a population effect.
     names_seen = {r["delta"] for r in rows}
-    any_agreed = False
-    for name in sorted(names_seen):
-        gains = [r["vs_baseline"] for r in rows if r["delta"] == name]
-        if name != "baseline" and len(gains) == len(ROUTES) and all(g > 2000 for g in gains):
-            any_agreed = True
-            print(f"  {name:<16}" + "  ".join(f"{g:+,.0f}" for g in gains))
-    if not any_agreed:
-        print("  none -- the executor has no headroom these knobs can reach")
+    base_rows = [r for r in rows if r["delta"] == "baseline"]
+    base_win = sum(r["win_pct"] for r in base_rows) / len(base_rows)
+    base_margin = sum(r["margin"] for r in base_rows) / len(base_rows)
+    print(f"\n=== pooled over {len(routes)} {args.routes} routes "
+          f"(baseline {base_win:.1f}% win, margin ${base_margin:,.0f}) ===")
+    print(f"{'delta':<20}{'games':>7}{'win%':>7}{'Δwin':>8}{'margin':>11}"
+          f"{'Δmargin':>10}{'routes+':>9}")
+    pooled = []
+    for name in names_seen:
+        rs = [r for r in rows if r["delta"] == name]
+        games = sum(r["games"] for r in rs)
+        win = sum(r["win_pct"] * r["games"] for r in rs) / games
+        margin = sum(r["margin"] * r["games"] for r in rs) / games
+        better = sum(1 for r in rs if r["vs_baseline"] > 0)
+        pooled.append((name, games, win, win - base_win, margin,
+                       margin - base_margin, better, len(rs)))
+    for name, games, win, dwin, margin, dmargin, better, n in sorted(
+            pooled, key=lambda p: -p[3]):
+        share = "" if name == "baseline" else f"{better}/{n}"
+        print(f"{name:<20}{games:>7}{win:>7.1f}{dwin:>+8.1f}{margin:>11,.0f}"
+              f"{dmargin:>+10,.0f}{share:>9}")
+
+    print("\nRead Δwin, not Δmargin -- the ladder pays win/loss and every "
+          "instrument that failed here optimised bank. A delta is only real if "
+          "it also gains on a majority of routes individually.")
 
     with open(args.out, "w") as fh:
         json.dump(rows, fh, indent=1)

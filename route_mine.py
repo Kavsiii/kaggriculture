@@ -43,6 +43,14 @@ CACHE_DIR = os.path.join("episodes", "top25")
 MANIFEST = os.path.join(CACHE_DIR, "manifest.csv")
 ROUTE_DIR = os.path.join("versions", "routes")
 
+# Our own recorded games. The OPPONENT seat of each is a real agent at the
+# 900-1200 band matchmaking actually gives us -- 27 distinct teams across 28
+# games. The top-25 cache above is a different population entirely: we have met
+# exactly one opponent above 1250 in 162 rated games, so grading there measures
+# a matchup we never play. See the instrument audit in NOTES.
+OURS_DIR = os.path.join("episodes", "ours")
+OUR_TEAM = "Kavsik YVS"
+
 # A route agent is written as a module so rollout._load can import it by path.
 # The tape lives in a sibling .json.gz rather than inline: these are grading
 # opponents, not submissions, so none of the bundle constraints apply. A shipped
@@ -107,19 +115,48 @@ def load_manifest():
     return rows
 
 
-def _replay(episode):
-    path = os.path.join(CACHE_DIR, f"{episode}.json.gz")
+def _replay(episode, cache_dir=CACHE_DIR, stem=None):
+    path = os.path.join(cache_dir, f"{stem or episode}.json.gz")
     with gzip.open(path, "rt") as fh:
         return json.load(fh)
 
 
-def validate(episode):
+def validate(episode, cache_dir=CACHE_DIR, stem=None):
     """Exact-replay check. A route is only worth screening if this passes."""
-    return replay_imitation.validate_tape_replay(_replay(episode))
+    return replay_imitation.validate_tape_replay(_replay(episode, cache_dir, stem))
+
+
+def band_donors(ours_dir=OURS_DIR, our_team=OUR_TEAM):
+    """Our own recorded games, with the opponent's seat identified.
+
+    Seat identity comes from `info.TeamNames`, not from the filename or the
+    reward ordering -- we sit in either seat and we lose more of these than we
+    win (12/28), so picking by bank would silently select for weak opponents.
+    """
+    out = []
+    for fname in sorted(os.listdir(ours_dir)):
+        if not fname.endswith(".json.gz"):
+            continue
+        stem = fname[: -len(".json.gz")]
+        replay = _replay(None, ours_dir, stem)
+        teams = replay["info"]["TeamNames"]
+        if our_team not in teams:
+            continue
+        our_seat = teams.index(our_team)
+        opp_seat = 1 - our_seat
+        out.append({
+            "stem": stem,
+            "episode": replay["info"]["EpisodeId"],
+            "opp_seat": opp_seat,
+            "opponent": teams[opp_seat],
+            "banks": replay["rewards"],
+            "we_won": replay["rewards"][our_seat] > replay["rewards"][opp_seat],
+        })
+    return out
 
 
 def write_route_agent(episode, seat, out_dir=ROUTE_DIR, replay_dir=CACHE_DIR,
-                      stem=None, name=None):
+                      stem=None, name=None, provenance=None):
     """Emit an importable route agent for one recorded player-seat.
 
     `replay_dir`/`stem` allow sourcing from anywhere -- in particular from
@@ -128,8 +165,11 @@ def write_route_agent(episode, seat, out_dir=ROUTE_DIR, replay_dir=CACHE_DIR,
     a matchup we have never once played (0 games above 1,198 across 93 real
     games); grading against this band measures the one we win or lose on.
     """
-    rows = {r["episodeId"]: r for r in load_manifest()}
-    row = rows.get(str(episode), {})
+    if provenance is None:
+        rows = {r["episodeId"]: r for r in load_manifest()}
+        row = rows.get(str(episode), {})
+    else:
+        row = provenance
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, f"{name or ('route_' + str(episode))}_s{seat}.py")
     with open(path, "w") as fh:
@@ -173,6 +213,42 @@ def _cmd_write(args):
     return 0
 
 
+def _cmd_band(args):
+    """Build the band pool: every opponent seat in `episodes/ours` that replays
+    exactly. A donor that fails the check is a transcription bug and is dropped
+    -- never silently kept, and never counted toward the pool size."""
+    donors = band_donors()
+    kept, dropped = [], []
+    for d in donors:
+        result = validate(d["episode"], OURS_DIR, d["stem"])
+        if not result.matches:
+            dropped.append((d, result))
+            continue
+        path = write_route_agent(
+            d["episode"], d["opp_seat"], replay_dir=OURS_DIR, stem=d["stem"],
+            name=f"band_{d['episode']}",
+            provenance={"cohortTeamName": d["opponent"], "cohortRank": "band",
+                        "submissionId": "?", "createTime": d["stem"],
+                        "rewards": "|".join(str(int(b)) for b in d["banks"])},
+        )
+        kept.append((d, path))
+
+    for d, path in kept:
+        flag = "we won " if d["we_won"] else "we lost"
+        print(f"  {flag}  {d['opponent'][:24]:<25}{d['episode']}  seat {d['opp_seat']}"
+              f"  {os.path.basename(path)}")
+    for d, result in dropped:
+        print(f"  DROPPED {d['opponent'][:24]:<25}{d['episode']}  "
+              f"recorded {tuple(round(x) for x in result.expected)} != "
+              f"fastsim {tuple(round(x) for x in result.actual)}")
+    teams = {d["opponent"] for d, _ in kept}
+    print(f"\n{len(kept)}/{len(donors)} donors replay exactly, {len(teams)} distinct teams.")
+    if dropped:
+        print(f"{len(dropped)} dropped as transcription failures -- these are bugs, "
+              f"not weak opponents.")
+    return 0 if kept else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -189,6 +265,10 @@ def main(argv=None):
     p_write.add_argument("episode")
     p_write.add_argument("seat", type=int, choices=(0, 1))
     p_write.set_defaults(func=_cmd_write)
+
+    p_band = sub.add_parser(
+        "band", help="build the band pool from our own games' opponent seats")
+    p_band.set_defaults(func=_cmd_band)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -23,14 +23,110 @@
 
 ## START HERE (handoff, 2026-08-07, after the top-25 mining pass)
 
-> **2026-08-14 — the finals pair is set and the work is done.** Building is
-> retired (RETIRE reprinted at 162 episodes) and v15 has been re-submitted as
-> **`55502125`**, so the latest two submissions — which are what this
-> competition uses for final evaluation, automatically, with no selection step —
-> are **v15 (`55502125`) + v18 (`55346716`)**. **Do not submit again**; the next
-> submission evicts v18 and breaks the pair. Final Submission Deadline is
-> **2026-09-30**, not the 09-16 this file used to claim. See "The one action
-> left was based on a mechanism that does not exist".
+> **2026-08-14 — building REOPENED on a named instrument change, and the
+> deadline is 2026-09-30.** Read "The reopen, and what authorises it" below
+> before anything else. Active pair is now **v19 (`55503923`) + v15
+> (`55502125`)** — round 1 of a paired ladder A/B. The finals pair is whatever
+> is latest on 09-30, so experiments **hard-stop 2026-09-24** and the final pair
+> is submitted deliberately that day. There is no Final Submission selection in
+> this competition; see "The one action left was based on a mechanism that does
+> not exist".
+
+## The reopen, and what authorises it (2026-08-14)
+
+`kill_check.py` returned RETIRE and still does — 42.6% on 162 episodes. That
+verdict is not being overturned. What reopened is narrower and is permitted by
+this file's own standing rule: **a closed row reopens on the capability or
+instrument change named in its last column.** Two such changes are now in hand,
+and neither is a hunch.
+
+**1. The instrument the council itself named was never built.** The REOPEN
+branch's instruction was to rebuild the band gate on **all 28** opponent seats
+rather than the strongest three, "that sampling error is what broke it". The
+band gate that was discarded used three. `route_mine.write_route_agent` already
+accepts a `replay_dir` and its own docstring already names `episodes/ours`
+"whose OPPONENT seats are agents at the 900-1200 rating" band — the capability
+was designed and never driven.
+
+**2. The time budget was wrong by 20x, and it is the reason the ship threshold
+was set where it was.** This file says the ladder "needs ~40 submissions to
+resolve 5pp" and sets a >10pp ship threshold on that basis. **v18 accrued 162
+episodes in 6 days** — about 27/day while active. A 40-episode read is ~1.5
+days and a 100-episode read is ~4. The honest instrument was always affordable;
+we rationed it as if it were not. Combined with the corrected deadline (09-30,
+not the invented 09-16) that is ~47 days and room for roughly a dozen
+sequential paired A/Bs.
+
+### The specific claim being reopened: `land_day7`
+
+`land_day7` is recorded above as "the first reproducible denial result in this
+file" and then closed as **too small** — $4–7k of margin flips no game. That
+number was produced against top-30 routes, where every version we own is
+**0/80 at −$35k**. Nothing is big enough in that cell. The instrument audit in
+this same file calls `route_mine` "honest, and **off-band**", and across 162
+rated games we have met exactly **one** opponent above 1250.
+
+At the band we actually play the arithmetic inverts:
+
+| | opponent bank | our bank | mean margin | our win rate |
+|---|---|---|---|---|
+| top-30 routes (`ablate.py`) | $158–163k | ~$102–120k | **−$35k**, 0/80 | 0.0% |
+| our real games, v15 (32 games) | $111,946 | $120,976 | **+$9,030** | 62.5% |
+
+A $4–7k denial swing is 44–78% of the margin that actually decides our games,
+and invisible in the cell it was measured in. It was also rejected once before
+at 5.0% against `frozen_v14` — a mirror match, where **denial is invisible by
+construction** because both sides share an executor and a production profile.
+
+**This is the same error as the finals mechanism**: a load-bearing conclusion
+measured against the wrong reference and never re-checked.
+
+### Correction to a standing rule: on the ladder, read score, not win rate
+
+"Grade on win rate" was derived from the band-gate back-test, where the opponent
+set was **fixed**. On the ladder it does not transfer: the rating system drives
+every agent's win rate toward 50% by construction. v18 sits at 42.6% precisely
+*because* it is still sinking, and v15 read 60.5% while still rising. At a fixed
+episode count score is the measure and win rate is the transient. Both channels
+get recorded; score decides.
+
+### Protocol: paired ladder A/B
+
+The error behind three bad calls is comparing agents at different episode
+counts — v18 read 1120 → 1036.5 → 1015.9 → 928.2 as games accrued. So a round
+runs a **control and one challenger as the tracked pair**, maturing together
+against the same matchmaking, compared only at **matched episode counts**. One
+delta per round, never a bundle.
+
+Pre-registered before round 1, and not to be adjusted afterwards:
+
+- **SHIP** — challenger beats control by **≥40 rating points** at **≥100 matched
+  episodes**, win-rate sign agreeing.
+- **REJECT** — trails by ≥40 on the same reading.
+- **NULL** — anything between; keep the control and move on.
+
+40 points is the spread this lineage actually resolves (v15 1021.8 vs v18 928.2
+= 94 points at 162 episodes). Adjacent pairs such as v16 970.3 vs v17 974.8 are
+inside the noise and were never significant — see the `opponent_check` finding.
+
+### Experiment log
+
+| round | control | challenger | delta | status |
+|---|---|---|---|---|
+| 1 | v15 `55502125` | **v19 `55503923`** | `land_day=7` | **running**, submitted 2026-08-14 |
+
+**v19 is reproducible as** commit `cfe8024` (the v15 ship commit) with
+`land_day=7` added to the `HeuristicPolicy(...)` call in `_build_policy`, bundled
+as `main.py` + `policy.py`. Verified firing before submission: `BUY_LAND` moves
+from days 5/7 to days 7/9 — `land_day` is a floor and v15's day-3 setting is
+money-gated in practice, so the real shift is +2 days on both quadrants.
+
+⚠️ **v19's mirror-match bank is $132k against v15's $101k on seed 31. That is
+not evidence of strength.** It is what mutual denial produces in a mirror: both
+sides delay land, both produce less early, neither crashes the other's prices,
+both bank more. This file records the same inversion three times (v8 vs v7
+banked $145.3k vs $157.0k solo while winning 20–0). Self-play bank is a mirror
+statistic.
 
 **Shipped: v17** (`55332497`, submitted 2026-08-08) — v15 + price-impact SELL ranking.
 v15 (`55316402`) holds public **1025.9**, rank ~944/2650, and is our best scored agent.
