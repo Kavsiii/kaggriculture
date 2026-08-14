@@ -167,6 +167,35 @@ project has ever run.**
 |---|---|---|---|---|
 | 1 | v15 `55502125` | **v19 `55503923`** | `land_day=7` | **running**, submitted 2026-08-14 |
 
+**Pre-registered prediction, recorded before the ladder answered.** The band
+gate — retired one section above for inverting the ladder — was run on
+`land_day7` anyway, precisely so its prediction is on the record in advance:
+
+| | win% | Δwin | margin | Δmargin | our bank better on |
+|---|---|---|---|---|---|
+| baseline (v15) | 44.1 | — | $5,473 | — | — |
+| **`land_day7`** | **56.9** | **+12.8** | $9,766 | +$4,293 | **13/24 routes** |
+
+960 games per arm, so the standard error on that difference is ~2.3pp and
++12.8pp is roughly 5σ *within the instrument*. It is also over four times
+anything else the gate measured — v18's config managed +2.9.
+
+The shape is the denial signature and not a production gain: our own bank
+improves on only 13 of 24 routes while the margin rises $4,293. We win more
+without banking more, because theirs falls. That is the same mechanism the
+route gate reported (ours flat, theirs −$3,518…−$10,505), now with a win-rate
+channel attached.
+
+**None of this is evidence.** The instrument that produced it ranks v15 last of
+four. It is written down so that when round 1 reads at matched episodes there is
+a falsifiable prediction to compare against, rather than a story assembled
+afterwards. Two outcomes are informative:
+
+- ladder confirms → the band gate is differentially valid for *denial-shaped*
+  deltas while inverting production-shaped ones, which would explain all five
+  failures at once.
+- ladder says null → sixth failure, and the class is closed for good.
+
 **v19 is reproducible as** commit `cfe8024` (the v15 ship commit) with
 `land_day=7` added to the `HeuristicPolicy(...)` call in `_build_policy`, bundled
 as `main.py` + `policy.py`. Verified firing before submission: `BUY_LAND` moves
