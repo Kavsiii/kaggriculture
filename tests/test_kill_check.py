@@ -5,6 +5,8 @@ let v16 ship past every gate. If the branching logic drifts, the
 pre-registration is worthless, so it is pinned here rather than trusted.
 """
 import datetime as dt
+import json
+import types
 
 import kill_check as kc
 
@@ -60,3 +62,28 @@ def test_thresholds_match_the_verdict_as_written():
     assert kc.DEADLINES["FINAL SUBMISSION DEADLINE"] == dt.date(2026, 9, 30)
     assert kc.DEADLINES["entry/merger deadline"] == dt.date(2026, 9, 23)
     assert "LOCK FINALS" not in kc.DEADLINES
+
+
+def test_score_survives_commas_and_newlines_in_a_description(monkeypatch):
+    """The CSV parse this replaced returned the submission id as the score.
+
+    It split each row on commas and scanned backwards for the last parseable
+    float. Our submission descriptions carry both commas and newlines, so the
+    row shattered and the scan fell through to the ref -- _score(55503923)
+    returned 55503923.0. It failed silently, into a verdict, which is the worst
+    available failure mode.
+    """
+    payload = json.dumps([
+        {"ref": 55503923, "publicScore": "873.3", "privateScore": None,
+         "description": "v19 = v15 + land_day=7.\nOne delta, 4-7k of margin, "
+                        "positive in all four cells."},
+        {"ref": 55502125, "publicScore": "913.8", "privateScore": None,
+         "description": "v15 re-submitted, 1,021.8 at 39 episodes."},
+    ])
+    monkeypatch.setattr(
+        kc.subprocess, "run",
+        lambda *a, **k: types.SimpleNamespace(stdout=payload, stderr=""))
+
+    assert kc._score(55503923) == 873.3
+    assert kc._score(55502125) == 913.8
+    assert kc._score(99999999) is None

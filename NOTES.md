@@ -109,6 +109,83 @@ Pre-registered before round 1, and not to be adjusted afterwards:
 = 94 points at 162 episodes). Adjacent pairs such as v16 970.3 vs v17 974.8 are
 inside the noise and were never significant — see the `opponent_check` finding.
 
+## ⚠️⚠️ v15 was re-run and scored 108 points lower. The lineage is noise. (2026-08-15)
+
+**This supersedes every ordering claim in this file.**
+
+v15 was re-submitted as `55502125`, rebuilt byte-exact from the ship commit
+`cfe8024` — identical `main.py` and `policy.py`, verified against
+`versions/policy_v15.py` and `versions/frozen_v15.py` before upload.
+
+| run | submission | score | episodes |
+|---|---|---|---|
+| original | `55316402` | **1021.8** | 39 |
+| re-run, identical code | `55502125` | **913.8** | 43 |
+
+**−108 points, same agent, near-matched episode counts.** This is the first
+almost-matched comparison this project has ever had, and it is a self-
+comparison, so the entire difference is run-to-run variance in the ladder.
+
+### What that costs
+
+Every scored version in the lineage sits inside that band:
+
+| version | score | episodes |
+|---|---|---|
+| v16 `55319646` | 970.3 | 66 |
+| v18 `55346716` | 921.3 | 162 |
+| v17 `55332497` | 916.8 | 55 |
+| v15 `55502125` | 913.8 | 43 |
+| v19 `55503923` | 873.3 | 36 |
+
+A spread of 97 points across five versions, against 108 points of measured
+same-agent variance. **The lineage is statistically indistinguishable.**
+Specifically retracted:
+
+- *"v15 is our best agent, ever"* — it is not distinguishable from v16, v17 or
+  v18, and on today's numbers **v16 has the highest score of any version we
+  have shipped**.
+- *"v16 is a regression every simulated gate missed"* — v16 was reverted on a
+  937.2-vs-1017.8 comparison. Both numbers are inside the noise. The revert was
+  not justified, and neither was the lesson drawn from it.
+- *"v17 is null"* and *"v18 is 11.9pp worse than v15"* — same.
+- The RETIRE verdict's arithmetic. It compared v18's 48.6% against a 60.5%
+  floor taken from v15's 39-episode reading. That floor was inflated.
+
+**RETIRE itself still stands** — v18 has since read 42.6% on 162 episodes, and
+the case for stopping never rested on v15's exact number. But the *margin* by
+which it was decided was an artifact.
+
+### What it means for the A/B protocol
+
+The pre-registered SHIP threshold is **≥40 rating points at ≥100 matched
+episodes**. That threshold was calibrated on between-version gaps this file
+treated as signal — the 94-point v15↔v18 gap — and we now know a 108-point gap
+can be the same agent twice.
+
+**40 points is inside the noise at these episode counts.** The threshold, the
+episode floor, or both are wrong. This is information about the *instrument*,
+not about any candidate, and round 1 is still UNREADABLE, so it can be
+re-registered without it being a post-hoc rescue — but it must be done
+deliberately and before round 1 reads, not after.
+
+One paired observation is not a standard deviation. The honest next step is to
+estimate the variance rather than guess at a threshold: the cheapest estimator
+available is **submitting the same agent twice and reading both arms**, which is
+what a control-vs-control round would measure directly.
+
+### The `_score` bug this nearly hid
+
+`kill_check._score` read the submissions CSV, split each row on commas, and
+scanned backwards for the last parseable float. Descriptions containing a
+newline shatter the row across `splitlines()`, so the scan fell through to the
+first field and returned **the submission id as the score** — `_score(55503923)`
+returned `55503923.0` instead of `873.3`. Verified by replaying the old parse
+against a multi-line row.
+
+It failed silently, straight into a verdict. Now reads JSON, pinned by
+`tests/test_kill_check.py::test_score_survives_commas_and_newlines_in_a_description`.
+
 ### The band gate failed its calibration. Fifth instrument, fifth failure.
 
 Built as specified — all usable opponent seats, not the strongest three. 24 of

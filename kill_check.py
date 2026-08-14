@@ -84,16 +84,26 @@ def _episode_ids(submission_id):
 
 
 def _score(submission_id):
+    """Public score for one submission.
+
+    Reads JSON, not CSV. The CSV parse this replaced split each row on commas
+    and scanned backwards for the last parseable float, which breaks the moment
+    a submission description contains a comma or a newline -- ours do. On
+    submission 55503923 it fell all the way through to the ref and returned
+    55503923.0 as the score, which would have silently corrupted a round-1
+    verdict rather than failing.
+    """
     out = subprocess.run(
-        [KAGGLE, "competitions", "submissions", COMPETITION, "--format", "csv"],
+        [KAGGLE, "competitions", "submissions", COMPETITION, "--format", "json"],
         capture_output=True, text=True).stdout
-    for line in out.splitlines():
-        if line.startswith(f"{submission_id},"):
-            for field in reversed(line.split(",")):
-                try:
-                    return float(field)
-                except ValueError:
-                    continue
+    try:
+        rows = json.loads(out[out.index("["):])
+    except (ValueError, json.JSONDecodeError):
+        return None
+    for row in rows:
+        if str(row.get("ref")) == str(submission_id):
+            score = row.get("publicScore")
+            return float(score) if score not in (None, "") else None
     return None
 
 
