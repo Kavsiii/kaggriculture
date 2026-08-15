@@ -156,6 +156,48 @@ Specifically retracted:
 the case for stopping never rested on v15's exact number. But the *margin* by
 which it was decided was an artifact.
 
+### The protocol, re-registered on a measured variance (2026-08-15)
+
+Rather than guess a new threshold, the episode record was used to fit a rating
+with an error bar. `ladder_ab.elo_fit` maximises the Elo log-likelihood
+`P(win) = 1/(1 + 10**((R_opp − R)/400))` over every graded episode and takes the
+standard error from the Fisher information. That is comparable across arms
+regardless of episode count or opponent mix — which the published score is not.
+
+Round 1 at 54 matched episodes:
+
+| arm | score | win% | mean opp | **fitted** | ±1se |
+|---|---|---|---|---|---|
+| v19 `land_day7` | 877.8 | 53.7 | 860 | **887** | 49 |
+| v15 control | 905.8 | 44.4 | 947 | **907** | 49 |
+
+**Fitted difference −20 ± 69 — 0.3σ. Nothing.** Note the raw win rates point the
+*opposite* way to the scores: v19 wins more games (53.7% vs 44.4%) purely
+because it is drawing weaker opponents (860 vs 947). That is the confound the
+fit removes and the reason win rate cannot be the primary channel here.
+
+`se_diff` is 69 at 54 episodes and scales as 1/√N, so resolving 40 points at 2σ
+needs `se_diff ≤ 20`, i.e. **~640 episodes per arm**. Measured accrual is
+**48/day per arm**, so a round is ~13 days and about **three rounds** fit before
+the 09-24 stop.
+
+Re-registered accordingly, while round 1 still read UNREADABLE:
+
+- floor **640 matched episodes**, was 100
+- **SHIP** — fitted difference ≥ +40 points **and** ≥ 2σ
+- **REJECT** — ≤ −40 points and ≥ 2σ
+- **NULL** — anything else, including a large gap that fails significance
+
+**The change makes the test harder, not easier.** Under the old rule round 1's
+persistent ~30-point score gap would have called REJECT at 100 episodes on a
+0.3σ difference. Raising the floor prevents a false REJECT and cannot rescue a
+challenger, because every verdict now has to clear two sigma as well.
+
+⚠️ **This is the honest cost of the whole programme**: three rounds, not twelve,
+and only deltas worth ≥40 points are detectable at all. A 40-point move does not
+change our standing against a leaderboard whose top is 3245. The value here is
+the measurement discipline, not the placement.
+
 ### What it means for the A/B protocol
 
 The pre-registered SHIP threshold is **≥40 rating points at ≥100 matched
