@@ -32,6 +32,63 @@
 > this competition; see "The one action left was based on a mechanism that does
 > not exist".
 
+## Council verdict: stop building, ship the honest agent (2026-08-19)
+
+A three-seat council (Sun Tzu, domain-weight 1.5x; Machiavelli; Aurelius) was
+convened on "how do we win the prize and reach the top". **Unanimous, high
+confidence in all three seats: stop building, ship the honest agent.** Weighted
+tally 3.5 against a 2.333 threshold.
+
+**The prize is given up as a target.** No member could name a fundable path
+across ~2,300 rating points in six weeks. Every escape route was proposed and
+died:
+
+| lever | why it died |
+|---|---|
+| submission timing (ship late to load the BT window) | retracted by the member who proposed it — rested on an unverified refit mechanic, and matchmaking pairs by current rating so a fresh 600 draws weak opponents |
+| fresh self-replay of our own episodes | a replay is bounded above by the policy that generated it; replay only wins when the route came from a *stronger* agent. Already measured: −$1,433, −$5,703 over 48 plans |
+| farming resubmissions for a lucky rating seed | only the latest 2 submissions compete, so a lucky one cannot be kept, and the final standing is refit post-deadline anyway |
+| decoy submission to pollute rivals' route harvesting | mechanically void — harvesters transcribe *winning* episodes and we have never played an opponent above 1,250, so we supply no material. Also out of bounds: degrading a submission to damage other competitors is a cost imposed on them, not paid by us |
+
+The convergence was stress-tested rather than accepted. Round 2 ran with member
+identities masked, under which Machiavelli selected **its own** position as the
+one it most disagreed with and downgraded it. At >70% agreement the mandatory
+counterfactual fired and both counterfactuals failed on flip conditions stated
+*before* the evidence was gathered.
+
+**Binding constraint, independent of the vote:** ship no transcribed route and
+build no decoy, whatever the organizers answer.
+
+**Still genuinely unknown, and the reason the one action below exists:** nobody
+has ever asked whether rule 3.14(a) actually prohibits route transcription. Our
+reading is a private opinion that has silently capped the strategy space for
+weeks, and it is a *convenient* one.
+
+⚠️ Honest discount on this verdict: only Anthropic models were available, so all
+three seats and the chairman shared a provider — provider diversity 1/5. And all
+three may share one unexamined premise, that the top of the board is route
+replay, which nothing available could falsify.
+
+### What was deployed on 2026-08-19
+
+No submission. Any upload evicts a competing slot and forfeits the A/B read.
+
+1. **`versions/fallback_v15.tar.gz`** — the known-good fallback the 09-30 kill
+   criterion assumes exists. Rebuilt from `cfe8024`, `policy.py` byte-identical
+   to `versions/policy_v15.py`, 13,096 bytes, loader-validated clean
+   ($101,111 / $104,104 on seed 31). sha256
+   `07ef73ff466af1222e9b5ceffd632719780e9bfa582094879063dee912fb32a0`.
+2. **`status.py`** — one command printing the active pair, the A/B at matched
+   episodes, days to every dated gate, and the eviction warning.
+
+**A trap worth keeping.** Validating the fallback from the repo root CRASHED
+with `AttributeError: 'HeuristicPolicy' object has no attribute
+'urgent_water_prio'`. The cause was the repo's current `policy.py` (v18-era)
+shadowing the bundle's own on `sys.path` — v15's `main.py` against v18's
+`policy.py`. The bundle is fine; validated from its own directory it runs clean.
+**Always validate a bundle from its own extracted directory**, never from the
+repo root, or the harness silently tests a chimera of two versions.
+
 ## The reopen, and what authorises it (2026-08-14)
 
 `kill_check.py` returned RETIRE and still does — 42.6% on 162 episodes. That

@@ -29,3 +29,4 @@ submission.tar.gz
 # §2.5) requires publishing the submission AND its source code, so they must
 # never end up in anything we might be obliged to publish.
 versions/routes/
+versions/fallback/
