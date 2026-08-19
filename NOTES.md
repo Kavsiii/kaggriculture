@@ -2430,6 +2430,45 @@ games. Milk has three shops, strawberry four, wheat five.
 `main.py` never reads `obs.town["unlocked_shops"]`. That was defensible when
 every shop unlocked eventually; now the draw is random, absent shops stay
 absent, and the demand side of the market is a per-game observable we ignore.
+
+### The mix retune: measured, small, and finished
+
+Route-gated against the 24 real band routes, both seats, on three seed bands.
+**`melon_tiles` 16 → 12 with `wheat_tiles` 23 → 31 is the whole win: +2.4pp on
+seeds 261–300 and +1.5pp on holdout 31–50.** Shipped into `main.py` as v19 and
+**not submitted** — it is below the >10pp bar this repo set after v17.
+
+Everything else in the mix is already at a wall, and the walls are informative:
+
+| tried | result | what it means |
+|---|---|---|
+| `melon8` / `melon0` | −19.7pp / **−40.9pp** | melon is a cliff, not a slope |
+| `straw42` / `straw48` | **exactly $0** over 960 games | knob is above the reachable ceiling |
+| `straw0` | −27.1pp | strawberry is the backbone it caps |
+| `sheep6` / `sheep4` / `cow12_sheep2` | −1.6 / −8.1 / −6.7pp | the herd is not oversized, even with wool cratering |
+
+Where the money comes from (10 games vs a real route, order-time prices):
+strawberry **$25.8k at $190/unit**, wool $24.6k, milk $17.2k, melon $16.9k,
+fertilizer $14.7k, wheat $5.8k. Set that against the demand the town actually
+posts across a season — strawberry ~700 units, wheat ~914, milk ~522, wool
+~459, **melon ~30**. Melon is the only product we oversupply, by roughly 4x,
+and strawberry is the only one we could sell four times more of if tiles
+existed. That is the argument for re-testing `land_quadrants=4`, which was
+rejected in five regimes that all predate this demand structure.
+
+### The shop draw is worth more than the whole mix
+
+Our bank tracks how many of the 8 shop instances buy what we grow: bottom
+tercile **$63,828**, top tercile **$88,716**, a **$24,887 spread**. Games
+without `YARN_STORE` — wool's only buyer, absent ~34% of games — bank
+**$58,056 against $77,886**, a −$19,830 swing on a coin we do not look at.
+Mean unique shops is 5.15 of 8 (min 3, max 7).
+
+We buy 7 of 9 sheep on **days 10–11**, by which point three draws (days 3, 6,
+9) are already on the board. Nothing in the agent reads them. That is the next
+mechanism worth building, and unlike the mix it has room: the knob sweep is
+exhausted, this channel is untouched.
+
 Retest the production mix before trusting any pre-2026-08-19 tile allocation —
 see the standing rule that conclusions are conditional on capability.
 

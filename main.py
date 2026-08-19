@@ -191,8 +191,30 @@ def _build_policy():
     # It is informative either way. Near 1020+ and the route gate has real
     # predictive value; near 970 and pasture11 is genuinely bad and the route
     # gate is a better opponent but still not a ship oracle.
+    # v19 = v18 with melon_tiles 16 -> 12 and wheat_tiles 23 -> 31, the only
+    # mix change that survived the 1.32.7 demand cut on three separate seed
+    # bands (route-gated against 24 real band routes, both seats):
+    #
+    #                       screen 201-220   confirm 261-300   HOLDOUT 31-50
+    #   melon12+wheat31           --            +2.4pp/15-24     +1.5pp/16-24
+    #   melon12                 +3.5pp          +1.8pp/13-24     +0.8pp/15-24
+    #   wheat31                 +0.2pp          +0.2pp/24-24     +0.0pp/23-24
+    #
+    # Melon is the one product the town now barely buys -- it is in NO shop
+    # menu and the town centre's drain fell from 140 units a season to 30 --
+    # and we were selling 132 units into it, which is why it ends the season
+    # at $10. But cutting it further is a cliff, not a slope: melon8 is
+    # -19.7pp and melon0 is -40.9pp. Melon still earns $128/unit on the way
+    # down and nothing else can use those tiles as well; strawberry, our
+    # biggest earner at $190/unit, is tile-bound at 35 of its 39-tile target,
+    # so freeing 4 melon tiles is exactly what it can absorb.
+    #
+    # Read the size honestly: +1.5-2.4pp is below this repo's own standing bar
+    # of >10pp for a submission slot, and NOTES already records that the
+    # ladder needs ~40 submissions to resolve 5pp. This is a free correction
+    # in the right direction, not a reason to spend a slot.
     return policy.HeuristicPolicy(
-        strawberry_tiles=39, melon_tiles=16, wheat_tiles=23,
+        strawberry_tiles=39, melon_tiles=12, wheat_tiles=31,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
         urgent_feed_prio=-1, sell_impact_rank=True,

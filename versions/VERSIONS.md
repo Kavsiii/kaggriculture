@@ -15,6 +15,50 @@ rather than the win count.
 
 ---
 
+## v19 — 2026-08-19 — NOT submitted
+
+v18 + `melon_tiles` 16 → 12 + `wheat_tiles` 23 → 31. The mix retune forced by
+engine 1.32.7 (see NOTES, "Engine 1.32.7"). `versions/main_v18.py` and
+`versions/policy_v18.py` are the frozen incumbent it was measured against.
+
+Route-gated against the 24 real band routes, both seats, three seed bands:
+
+| delta | screen 201–220 | confirm 261–300 | HOLDOUT 31–50 |
+|---|---|---|---|
+| melon12 + wheat31 | — | **+2.4pp**, 15/24 routes | **+1.5pp**, 16/24 routes |
+| melon12 | +3.5pp | +1.8pp, 13/24 | +0.8pp, 15/24 |
+| wheat31 | +0.2pp | +0.2pp, 24/24 | +0.0pp, 23/24 |
+| melon14 | — | +0.8pp, 12/24 | — |
+
+Direct duel vs frozen v18 on holdout seeds 31–40, both seats: **16/20**,
+$88,259 vs $86,375, and 0 of 20 episodes identical — the knobs really moved.
+
+**Why melon comes down at all:** melon is in **no shop menu**, so its only
+buyer is the town centre, whose drain fell 140 → 30 units a season in 1.32.5.
+We sell 132 units into that and melon ends the season at **$10**.
+
+**Why it only comes down 4 tiles:** the curve is a cliff, not a slope —
+`melon8` is **−19.7pp** and `melon0` is **−40.9pp** (−$26.6k). Melon still
+averages $128/unit on the way into the glut, and the tiles have nowhere better
+to go: strawberry, our largest earner at $190/unit and 24.5% of revenue, plants
+only 35 of its 39-tile target because tiles run out. `straw42` and `straw48`
+therefore move the result by **exactly $0** on 960 games — the knob sits above
+the reachable ceiling — while `straw0` is **−27.1pp**.
+
+**Do not spend a submission slot on this.** +1.5–2.4pp is below the >10pp bar
+this repo set after v17, and the finals pair is the latest two submissions, so
+shipping it would evict v15 to buy an effect the ladder cannot resolve.
+
+**The unexploited variable is the shop draw, not the mix.** With unlocks drawn
+with replacement, our bank tracks how many of the 8 instances buy what we
+grow: low tercile $63,828 vs high tercile $88,716, a **$24,887 spread**, and
+games without `YARN_STORE` (wool's only buyer, absent ~34% of the time) bank
+**$58,056 against $77,886**. `main.py` never reads `obs.town["unlocked_shops"]`,
+and 7 of 9 sheep are still being bought on days 10–11, after three shop draws
+are already visible.
+
+---
+
 ## v18 — 2026-08-08 — submitted, id `55346716`
 
 v17 + `pasture_cap_before_land=11`. Bundle `main.py + policy.py`, 17.1 KB.

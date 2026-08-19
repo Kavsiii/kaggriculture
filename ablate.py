@@ -38,13 +38,18 @@ import rollout
 
 VARIANT_DIR = os.path.join("runs", "route_variants")
 
-# The shipped incumbent. Deltas are applied one at a time on top of this.
+# v15's knobs, kept because every delta name below was first measured on top
+# of them. NOT the baseline any more -- see BASE.
 V15 = {
     "strawberry_tiles": 39, "melon_tiles": 16, "wheat_tiles": 23,
     "targets": {"COW": 7, "SHEEP": 9}, "land_quadrants": 3,
     "hires_per_turn": 7, "wheat_buffer_mult": 1.3, "haul_threshold": 8,
     "urgent_feed_prio": -1,
 }
+
+# The shipped incumbent, v18 = v15 + sell_impact_rank + pasture_cap_before_land.
+# Deltas are applied one at a time on top of this.
+BASE = dict(V15, sell_impact_rank=True, pasture_cap_before_land=11)
 
 ROUTES = [
     "versions/routes/route_90521196_s0.py",   # Kaito Fukami, rank 14, $163,446
@@ -97,13 +102,35 @@ DELTAS = {
     # with unanimous evidence for each of its parts.
     "sellrank_land7": {"sell_impact_rank": True, "land_day": 7},
     "sellrank_pasture11": {"sell_impact_rank": True, "pasture_cap_before_land": 11},
+    # --- engine 1.32.7 demand regime (added 2026-08-19) ---
+    # Wool has exactly one consumer, YARN_STORE, and shop unlocks now draw with
+    # replacement, so it is absent from 34.4% of games. Milk has three shops.
+    # Every sheep/cow verdict in NOTES predates that and is worth a re-test.
+    "sheep4": {"targets": {"COW": 7, "SHEEP": 4}},
+    "cow10_sheep4": {"targets": {"COW": 10, "SHEEP": 4}},
+    "cow12_sheep2": {"targets": {"COW": 12, "SHEEP": 2}},
+    # Melon appears in NO shop menu: its only buyer is the town centre, whose
+    # drain fell from 140 to 30 units a season. Melon's glut side is sq at 3.60.
+    "melon8": {"melon_tiles": 8},
+    "melon0": {"melon_tiles": 0},
+    # Strawberry has four shops and wheat five -- the two deepest demand pools
+    # left. Strawberry lost 0-20 in v5 and was retested once since; both
+    # predate the demand cut.
+    "straw48": {"strawberry_tiles": 48},
+    "wheat31_straw48": {"wheat_tiles": 31, "strawberry_tiles": 48},
+    # straw42 and straw48 both moved the screen by exactly $0 on 24 routes.
+    # straw0 is the probe: if it is also $0, we plant no strawberry at all and
+    # the deepest shop demand pool after wheat is entirely unexploited.
+    "straw0": {"strawberry_tiles": 0},
+    "melon14": {"melon_tiles": 14},
+    "melon12_wheat31": {"melon_tiles": 12, "wheat_tiles": 31},
     # Rank 1's whole build. A reference point, not a ship candidate.
     "seb_bundle": {"strawberry_tiles": 42, "melon_tiles": 25, "wheat_tiles": 8,
                    "targets": {"COW": 13, "SHEEP": 7},
                    "land_quadrants": 4, "land_day": 4},
 }
 
-TEMPLATE = '''"""Route-gated ablation variant {name}: v15 with {delta}."""
+TEMPLATE = '''"""Route-gated ablation variant {name}: v18 with {delta}."""
 import main
 import policy
 
@@ -116,7 +143,7 @@ def agent(obs):
 
 
 def write_variant(name, delta, directory=VARIANT_DIR):
-    knobs = dict(V15)
+    knobs = dict(BASE)
     knobs.update(delta)
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, f"{name}.py")
