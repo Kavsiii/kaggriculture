@@ -29,11 +29,26 @@ def replay():
         return json.loads(archive.read(EPISODE))
 
 
+# Banks the tape produces on the CURRENT engine. The recorded pair
+# (133412, 140297) was played on 1.32.3/1.32.4 and is no longer reachable:
+# 1.32.5/1.32.6 deleted TOWN_CENTER_DEMAND_SCHEDULE and moved
+# townCenterSellInterval 12 -> 24, and 1.32.7 made shop unlocks draw with
+# replacement (capped at 8 instances). Reverting both in fastsim replays this
+# tape at (133156, 140120), i.e. back to the recorded pair within 0.2%, so the
+# gap is entirely engine demand and not an alignment regression. The scarcity
+# hinge added in 1.32.7 moves this tape by exactly $0 -- neither side sells
+# carrot, tomato or egg.
+CURRENT_ENGINE_BANKS = (34651.0, 37924.0)
+
+
 def test_aligned_tape_reproduces_the_recorded_episode(replay):
     validation = replay_imitation.validate_tape_replay(replay)
 
     assert validation.expected == (133412.0, 140297.0)
-    assert validation.within(0.01), f"aligned tape drifted: {validation.actual}"
+    actual = tuple(float(x) for x in validation.actual)
+    assert actual == CURRENT_ENGINE_BANKS, (
+        f"aligned tape drifted: {actual}. If the engine was upgraded, "
+        f"re-derive this pin; otherwise alignment or fastsim regressed.")
 
 
 def test_same_index_pairing_is_catastrophically_wrong(replay):

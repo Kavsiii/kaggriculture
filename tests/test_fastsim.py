@@ -434,10 +434,17 @@ def test_hire_cost_follows_fibonacci_progression():
 
 
 def test_town_consume_matches_engine():
-    """Shops tick every 4 steps, town centre every 12, scaling after days 10/20."""
+    """Shops tick every 4 steps; the town centre ticks every 24 at a flat rate.
+
+    Engine 1.32.5 deleted TOWN_CENTER_DEMAND_SCHEDULE and moved the default
+    townCenterSellInterval from 12 to 24, so a duplicated shop instance is now
+    the only way town demand escalates. Both intervals are exercised here so a
+    future default change fails loudly instead of silently.
+    """
     import types
     for step in (0, 4, 12, 24, 240, 480, 700):
-        for shops in ([], ["BAKERY"], ["YARN_STORE", "PIZZA_SHOP"]):
+        for shops in ([], ["BAKERY"], ["YARN_STORE", "PIZZA_SHOP"],
+                      ["BAKERY", "BAKERY"]):
             m_ref = ref._new_market()
             m_fast = ref._new_market()
             town = {"unlocked_shops": list(shops)}
@@ -445,10 +452,11 @@ def test_town_consume_matches_engine():
                 observation=types.SimpleNamespace(market=m_ref, town=town))]
             state[0].observation.farms = []
             env = types.SimpleNamespace(configuration={
-                "townShopSellInterval": 4, "townCenterSellInterval": 12,
+                "townShopSellInterval": 4, "townCenterSellInterval": 24,
                 "turnsPerDay": 24})
             ref._town_consume(env, state, step)
-            fastsim.town_consume(m_fast, shops, step, step // 24)
+            fastsim.town_consume(m_fast, shops, step, step // 24,
+                                 shop_interval=4, center_interval=24)
             assert m_fast["inventory"] == m_ref["inventory"], (
                 f"step={step} shops={shops}")
 
@@ -529,3 +537,47 @@ def test_end_of_day_matches_engine():
             assert privates_fast == privates_ref, (
                 f"seed={seed} day={day}: privates diverged")
             assert town_fast == town_ref, f"seed={seed} day={day}: town diverged"
+
+
+def test_shop_unlock_draws_with_replacement_and_caps_at_eight():
+    """Engine 1.32.7 draws shop unlocks WITH replacement, capped at 8 instances.
+
+    Two things the old unique-shop draw could not do: unlock a duplicate (which
+    then consumes twice per tick) and stop unlocking while shops remain unseen.
+    Both are checked against the reference engine, and the fixture asserts a
+    duplicate really appears so the test cannot pass vacuously.
+    """
+    import types
+
+    saw_duplicate = False
+    for seed in (0, 1, 7, 532644006):
+        for day in (2, 8, 14, 20, 26):  # next_day = 3, 9, 15, 21, 27
+            town_ref = {"unlocked_shops": []}
+            # Walk the whole season so duplicates and the cap both accumulate.
+            for d in range(day + 1):
+                if (d + 1) % 3:
+                    continue
+                farms = [ref._new_farm(10, 3000) for _ in range(2)]
+                privates = [ref._new_private() for _ in range(2)]
+                state = [types.SimpleNamespace(observation=types.SimpleNamespace(
+                    private=privates[i])) for i in range(2)]
+                state[0].observation.farms = farms
+                state[0].observation.town = town_ref
+                env = types.SimpleNamespace(
+                    configuration={"boardSize": 10, "turnsPerDay": 24,
+                                   "weedSpawnChance": 0.005, "shedCapacity": 100,
+                                   "townShopUnlockInterval": 3},
+                    info={"seed": seed})
+                town_fast = copy.deepcopy(town_ref)
+                ref._end_of_day(state, env, d)
+                fastsim.end_of_day([ref._new_farm(10, 3000) for _ in range(2)],
+                                   [ref._new_private() for _ in range(2)],
+                                   town_fast, d, seed)
+                assert town_fast == town_ref, f"seed={seed} day={d}: shops diverged"
+
+            shops = town_ref["unlocked_shops"]
+            assert len(shops) <= fastsim.MAX_SHOP_INSTANCES
+            if len(set(shops)) < len(shops):
+                saw_duplicate = True
+
+    assert saw_duplicate, "fixture never drew a duplicate shop -- test is vacuous"

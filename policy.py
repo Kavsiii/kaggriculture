@@ -12,21 +12,29 @@ import math
 # Fields: base, I0, T, below_func, below_target, above_func, above_target.
 _MARKET = {
     "WHEAT":      (25, 10000, 400, "sqrt", 0.80, "log", 0.20),
-    "CARROT":     (35, 10000, 450, "log", 0.20, "sqrt", 0.70),
-    "TOMATO":     (60, 10000, 200, "linear", 0.40, "sqrt", 0.60),
+    "CARROT":     (35, 10000, 450, "hinge", 1.00, "sqrt", 0.70),
+    "TOMATO":     (60, 10000, 200, "hinge", 0.40, "sqrt", 0.60),
     "STRAWBERRY": (120, 10000, 100, "sqrt", 0.70, "linear", 1.60),
     "MELON":      (250, 10000, 300, "log", 0.20, "sq", 3.60),
-    "EGG":        (50, 10000, 332, "linear", 0.40, "log", 0.20),
+    "EGG":        (50, 10000, 332, "hinge", 0.40, "log", 0.20),
     "MILK":       (160, 10000, 122, "sqrt", 0.60, "linear", 1.60),
     "WOOL":       (200, 10000, 105, "log", 0.20, "sq", 3.20),
     "FERTILIZER": (100, 10000, 200, "linear", 0.40, "linear", 0.40),
 }
 _PRICE_FLOOR = 1
 _MAX_MARKET_ORDERS = 10   # engine default maxMarketOrdersPerTurn
+# Engine 1.32.7 scarcity hinge for CARROT/TOMATO/EGG: linear in x/T below the
+# knee, quadratic above it. f(T) == 1, so `target` keeps its usual meaning.
+_HINGE_GAIN = 8.0
 
 
-def _shape(func, x):
+def _shape(func, x, t=None):
     x = max(0.0, x)
+    if func == "hinge":
+        if not t or t <= 0:
+            return x
+        u = x / t
+        return u + _HINGE_GAIN * max(0.0, u - 1.0) ** 2
     if func == "sq":
         return x * x
     if func == "sqrt":
@@ -49,11 +57,11 @@ def quote(item, inventory):
         return 0
     base, i0, t, bf, bt, af, at = params
     if inventory < i0:
-        amp = bt * base / _shape(bf, t)
-        p = base + amp * _shape(bf, i0 - inventory)
+        amp = bt * base / _shape(bf, t, t)
+        p = base + amp * _shape(bf, i0 - inventory, t)
     else:
-        amp = at * base / _shape(af, t)
-        p = base - amp * _shape(af, inventory - i0)
+        amp = at * base / _shape(af, t, t)
+        p = base - amp * _shape(af, inventory - i0, t)
     return max(_PRICE_FLOOR, int(round(p)))
 
 

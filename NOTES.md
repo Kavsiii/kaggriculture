@@ -2374,8 +2374,67 @@ than v10 occupies.
 **Seed ledger, extended:** 201–300 are Phase 3 development seeds (tuning and
 selection). 31–50 remain untouchable.
 
+## Engine 1.32.7 (2026-08-19) — the announced change is the small one
+
+Upgraded Anaconda from `kaggle-environments` 1.32.4 to **1.32.7**. Discussion
+#735311 announces only the scarcity **hinge** on carrot/tomato/egg
+(`u + 8·max(0, u−1)²`, `u = x/T`; below the knee it is linear in `x/T`). Two
+larger changes shipped unannounced in 1.32.5/1.32.6 and are visible only in the
+engine source — diff the package, do not read the forum:
+
+1. **`TOWN_CENTER_DEMAND_SCHEDULE` deleted** and `townCenterSellInterval`
+   default moved **12 → 24**. Town-centre drain per product falls from
+   **140 units/season to 30** (was 2 ticks/day at ×1/×2/×4 after days 10/20;
+   now 1 tick/day, flat).
+2. **Shop unlocks are drawn WITH replacement**, capped at `MAX_SHOP_INSTANCES
+   = 8`. Expected *unique* shops per game is **5.25 of 8**, and any given shop
+   is absent in **34.4%** of games — including `YARN_STORE`, the only shop that
+   consumes wool.
+3. `PLACE` and `DROP` now resolve **before** the `tile == "LOCKED"` guard, so
+   shed access from a locked shed-adjacent tile works.
+
+Attribution on archived tape `89819683` (recorded on 1.32.3/1.32.4, both sides
+replaying their own recorded actions, so no agent of ours is in the loop):
+
+| engine | banks |
+|---|---|
+| recorded | $133,412 / $140,297 |
+| 1.32.7 as shipped | $34,651 / $37,924 |
+| revert town centre only | $87,315 / $93,446 |
+| revert shop unlock only | $78,350 / $86,044 |
+| revert both | $133,156 / $140,120 — recorded pair within **0.2%** |
+| revert market curves only | **$0 change** |
+
+**The hinge is worth exactly nothing to us.** We farm cows and sheep and never
+plant carrot or tomato, so we touch none of the three changed curves. The
+demand cuts are what moved, and they are the whole story.
+
+Our own agents on holdout seeds 31–50, both seats, v18 vs frozen v15:
+
+| engine | v18 | v15 | margin | v18 wins |
+|---|---|---|---|---|
+| 1.32.4 | $117,428 | $108,709 | +$8,719 | 38/40 |
+| 1.32.7 | $84,940 | $73,826 | +$11,114 | 40/40 |
+
+**Ordering survives — v18 is still the better of the submitted pair — but every
+absolute bank in this file is now ~28% high.**
+
+### The open strategic question: we produce what the town no longer buys
+
+v18 self-play on seed 31, end-of-season price, 1.32.4 → 1.32.7:
+**melon $113 → $10**, **wool $55 → $1**, milk $267 → $323, strawberry $272 →
+$296. Melon appears in **no shop menu** (only the town centre buys it, now 30
+units a season) and wool in exactly one, which is missing from a third of
+games. Milk has three shops, strawberry four, wheat five.
+
+`main.py` never reads `obs.town["unlocked_shops"]`. That was defensible when
+every shop unlocked eventually; now the draw is random, absent shops stay
+absent, and the demand side of the market is a per-game observable we ignore.
+Retest the production mix before trusting any pre-2026-08-19 tile allocation —
+see the standing rule that conclusions are conditional on capability.
+
 ## Setup status
 
 - kaggle CLI 2.2.4 (`/opt/anaconda3/bin/kaggle`), token at `~/.kaggle/access_token`
-- `kaggle-environments` 1.32.4 in Anaconda base — run local sims with `/opt/anaconda3/bin/python`
+- `kaggle-environments` **1.32.7** in Anaconda base (was 1.32.4 until 2026-08-19) — run local sims with `/opt/anaconda3/bin/python`
 - Entry deadline **2026-09-23**

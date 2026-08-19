@@ -11,11 +11,11 @@ import random
 # base, I0, T, below_func, below_target, above_func, above_target
 _MARKET = {
     "WHEAT":      (25, 10000, 400, "sqrt", 0.80, "log", 0.20),
-    "CARROT":     (35, 10000, 450, "log", 0.20, "sqrt", 0.70),
-    "TOMATO":     (60, 10000, 200, "linear", 0.40, "sqrt", 0.60),
+    "CARROT":     (35, 10000, 450, "hinge", 1.00, "sqrt", 0.70),
+    "TOMATO":     (60, 10000, 200, "hinge", 0.40, "sqrt", 0.60),
     "STRAWBERRY": (120, 10000, 100, "sqrt", 0.70, "linear", 1.60),
     "MELON":      (250, 10000, 300, "log", 0.20, "sq", 3.60),
-    "EGG":        (50, 10000, 332, "linear", 0.40, "log", 0.20),
+    "EGG":        (50, 10000, 332, "hinge", 0.40, "log", 0.20),
     "MILK":       (160, 10000, 122, "sqrt", 0.60, "linear", 1.60),
     "WOOL":       (200, 10000, 105, "log", 0.20, "sq", 3.20),
     "FERTILIZER": (100, 10000, 200, "linear", 0.40, "linear", 0.40),
@@ -65,7 +65,12 @@ def refresh_plant(crop, planted_day, watered_today, consecutive_unwatered,
     return out
 
 
-def _shape(func, x):
+# engine 1.32.7: scarcity hinge for CARROT/TOMATO/EGG. Below the knee it is
+# linear in x/T; past it a quadratic term takes over. f(T) == 1 by construction.
+HINGE_GAIN = 8.0
+
+
+def _shape(func, x, T=None):
     x = max(0.0, x)
     if func == "linear":
         return x
@@ -77,6 +82,11 @@ def _shape(func, x):
         return math.log(1.0 + x)
     if func == "log10":
         return math.log10(1.0 + x)
+    if func == "hinge":
+        if not T or T <= 0:
+            return x
+        u = x / T
+        return u + HINGE_GAIN * max(0.0, u - 1.0) ** 2
     return x
 
 
@@ -205,9 +215,10 @@ def apply_unit_action(farm, private, idx, action, board_size, day,
         return
 
     tile = farm["tiles"][fy][fx]
-    if tile == "LOCKED":
-        return
 
+    # Shed operations resolve before the LOCKED guard (engine 1.32.7). They use
+    # the tile only as a standing position -- the shed itself is always owned --
+    # and three of the four shed-access tiles start LOCKED.
     if op == "DROP":
         if not _is_shed_adjacent((fx, fy), board_size):
             return
@@ -221,6 +232,44 @@ def apply_unit_action(farm, private, idx, action, board_size, day,
             if take > 0:
                 shed[item] = shed.get(item, 0) + take
             del inv[item]
+        return
+
+    if op == "PLACE":
+        if len(action) < 2:
+            return
+        item = action[1]
+        # Animal placement: standing on a matching unoccupied structure.
+        if (
+            item in ANIMALS
+            and isinstance(tile, dict)
+            and tile.get("kind") == ANIMALS[item]["structure"]
+            and "animal" not in tile
+        ):
+            if _inv_take(inv, item, 1):
+                farm["tiles"][fy][fx] = _new_animal(item, day)
+            return
+        # Shed drop: orthogonally adjacent to the shed; obeys shedCapacity.
+        if _is_shed_adjacent((fx, fy), board_size):
+            n = int(action[2]) if len(action) >= 3 else 1
+            if n <= 0:
+                return
+            n = min(n, inv.get(item, 0))
+            if n <= 0:
+                return
+            current = sum(private["shed"].values())
+            room = max(0, shed_capacity - current)
+            n = min(n, room)
+            if n <= 0:
+                return
+            inv[item] -= n
+            if inv[item] == 0:
+                del inv[item]
+            private["shed"][item] = private["shed"].get(item, 0) + n
+        return
+
+    # Everything below mutates the tile the unit stands on, so it requires that
+    # tile to be owned.
+    if tile == "LOCKED":
         return
 
     if op == "PICKUP":
@@ -330,39 +379,6 @@ def apply_unit_action(farm, private, idx, action, board_size, day,
         farm["tiles"][fy][fx] = {"kind": "PASTURE"}
         return
 
-    if op == "PLACE":
-        if len(action) < 2:
-            return
-        item = action[1]
-        # Animal placement: standing on a matching unoccupied structure.
-        if (
-            item in ANIMALS
-            and isinstance(tile, dict)
-            and tile.get("kind") == ANIMALS[item]["structure"]
-            and "animal" not in tile
-        ):
-            if _inv_take(inv, item, 1):
-                farm["tiles"][fy][fx] = _new_animal(item, day)
-            return
-        # Shed drop: orthogonally adjacent to the shed; obeys shedCapacity.
-        if _is_shed_adjacent((fx, fy), board_size):
-            n = int(action[2]) if len(action) >= 3 else 1
-            if n <= 0:
-                return
-            n = min(n, inv.get(item, 0))
-            if n <= 0:
-                return
-            current = sum(private["shed"].values())
-            room = max(0, shed_capacity - current)
-            n = min(n, room)
-            if n <= 0:
-                return
-            inv[item] -= n
-            if inv[item] == 0:
-                del inv[item]
-            private["shed"][item] = private["shed"].get(item, 0) + n
-        return
-
     if op == "FEED":
         if not (isinstance(tile, dict) and "animal" in tile):
             return
@@ -394,11 +410,11 @@ def apply_unit_action(farm, private, idx, action, board_size, day,
 def price(item, inv):
     base, I0, T, bf, bt, af, at = _MARKET[item]
     if inv < I0:
-        amp = bt * base / _shape(bf, T)
-        p = base + amp * _shape(bf, I0 - inv)
+        amp = bt * base / _shape(bf, T, T)
+        p = base + amp * _shape(bf, I0 - inv, T)
     else:
-        amp = at * base / _shape(af, T)
-        p = base - amp * _shape(af, inv - I0)
+        amp = at * base / _shape(af, T, T)
+        p = base - amp * _shape(af, inv - I0, T)
     return max(PRICE_FLOOR, int(round(p)))
 
 
@@ -623,17 +639,21 @@ SHOPS = {
     "FARMERS_MARKET": ["WHEAT", "CARROT", "TOMATO", "STRAWBERRY"],
 }
 TOWN_CENTER_PRODUCTS = [p for p in PRODUCTS if p != "FERTILIZER"]
-# (day_threshold, multiplier), checked highest threshold first.
-TOWN_CENTER_SCHEDULE = [(20, 4), (10, 2), (0, 1)]
+# Maximum shop instances the town will ever unlock (engine 1.32.7). Shops are
+# drawn WITH replacement, so this caps the count, not the variety.
+MAX_SHOP_INSTANCES = 8
 
 
 def town_consume(market, unlocked_shops, step, day,
-                 shop_interval=4, center_interval=12):
-    """Mirrors the engine's _town_consume: unlocked shops draw down their
-    products every `shop_interval` steps (single-product shops draw 2x), and
-    the town centre draws down every non-fertilizer product every
-    `center_interval` steps, at a multiplier that scales up after day 10 and
-    day 20 per TOWN_CENTER_SCHEDULE."""
+                 shop_interval=4, center_interval=24):
+    """Mirrors the engine's _town_consume: unlocked shop instances draw down
+    their products every `shop_interval` steps (single-product shops draw 2x,
+    and a duplicated shop draws once per copy), and the town centre draws one
+    of every non-fertilizer product every `center_interval` steps.
+
+    The day-escalating TOWN_CENTER_DEMAND_SCHEDULE [(20,4),(10,2),(0,1)] was
+    deleted in the engine and `center_interval` moved 12 -> 24, so late-season
+    town-centre demand is 8x lower than it was on 1.32.4."""
     if step % shop_interval == 0:
         for shop in unlocked_shops:
             products = SHOPS[shop]
@@ -641,9 +661,8 @@ def town_consume(market, unlocked_shops, step, day,
             for item in products:
                 market["inventory"][item] -= mult
     if step % center_interval == 0:
-        mult = next(m for thr, m in TOWN_CENTER_SCHEDULE if day >= thr)
         for item in TOWN_CENTER_PRODUCTS:
-            market["inventory"][item] -= mult
+            market["inventory"][item] -= 1
     _refresh_prices(market)
 
 
@@ -764,10 +783,10 @@ def end_of_day(farms, privates, town, day, seed, board_size=10,
 
     next_day = day + 1
     if next_day > 0 and next_day % shop_unlock_interval == 0:
-        remaining = [s for s in SHOPS if s not in town["unlocked_shops"]]
-        if remaining:
-            choice = rng.choice(sorted(remaining))
-            town["unlocked_shops"].append(choice)
+        # Drawn with replacement: the same shop can unlock repeatedly and each
+        # copy consumes independently. Only the instance count is capped.
+        if len(town["unlocked_shops"]) < MAX_SHOP_INSTANCES:
+            town["unlocked_shops"].append(rng.choice(sorted(SHOPS)))
 
 
 def new_farm(board_size, starting_money):
