@@ -32,6 +32,75 @@
 > this competition; see "The one action left was based on a mechanism that does
 > not exist".
 
+## ⚠️⚠️ The forum says identical agents diverge by 1,400 points (2026-08-19)
+
+**Found nine minutes after the council verdict was delivered, and it contests
+that verdict's central premise.**
+
+Discussion topic **734000** (26 votes), posted 2026-08-09 by another competitor:
+
+> "I submitted two byte-identical agents approximately two hours apart. The
+> first submission is currently around 1700, while the second, submitted 2h
+> later, has climbed >3000. Because the submitted code is identical, this
+> difference appears to come from matchmaking, seeds, player positions, and the
+> order of early results, not agent quality... It may even incentivize
+> repeatedly submitting the same agent in hopes of receiving a better early
+> trajectory."
+
+Our own identical-agent spread was **108 points** (v15: 1021.8 vs 913.8). Theirs
+is **~1,400**. Corroborating replies in the same thread report that an early
+loss from a random weed spawn can persistently suppress the climb, and that
+"early losses seem to make subsequent climbing extremely slow".
+
+A later comment: *"had everyone used that same notebook, then nobody gets 3k"* —
+i.e. the 3,245 leader may not be a stronger agent, but one that entered the
+ladder on a favourable path.
+
+### The error this exposes in the council deliberation
+
+Machiavelli's counterfactual proposed farming resubmissions for a lucky seed.
+**It was refuted on a false premise** — the claim that a lucky draw cannot be
+kept because only the latest 2 submissions compete. That is wrong: **a lucky
+draw is kept by not submitting again.** Stopping is the mechanism.
+
+The refutation was wrong, so the unanimous verdict rests partly on a bad
+argument and must be re-examined rather than treated as settled.
+
+**The correct limit, stated precisely.** Slots are the latest two *by date*.
+Holding `[A, B]` and submitting `C` gives `[B, C]` — so a good draw survives
+exactly one further re-roll. You cannot re-roll one slot while protecting a good
+draw in the other indefinitely. The available play is "submit, and stop once
+both slots are good draws", which is materially weaker than a free lottery but
+far stronger than a single draw. At 5 submissions/day and 42 days remaining the
+number of attempts is not the binding constraint; the two-slot ratchet is.
+
+### What cuts against it
+
+- The hosts designed the final evaluation specifically to damp this. Topic
+  **731587**, official: a single Bradley-Terry tournament over the two
+  post-deadline weeks determines the final ranking, and "this change reduces any
+  'hot streaks' that may otherwise influence the final results." Path-dependent
+  ladder rating is the hot streak they mean.
+- One reply (voted −5) argues the divergence is population/ecosystem dynamics
+  rather than rating noise — identical agents entering an evolving field at
+  different points. If that is right the draw is less re-rollable than it looks.
+
+**Unresolved and now the highest-value question in the file:** does the final BT
+refit wash out entry-path luck, or does matchmaking-by-rating keep the lucky and
+unlucky agents in disjoint opponent pools, leaving the BT graph too weakly
+connected to equalise them? Everything about whether to re-roll depends on it.
+
+### Two other answers the forum already held
+
+- **The BT mechanic is confirmed** (topic 731587, official). Final ranking is a
+  BT fit over post-deadline episodes. Sun Tzu retracted the timing lever for
+  lack of verification; the mechanic itself was real.
+- **"Expect silence from organizers" is empirically false.** Topic 731953: a
+  competitor asked three detailed rules/discrepancy questions on 08-01 and
+  `@bovard` answered all three substantively on 08-04 — three days — and updated
+  the README. The council planned around non-response; the record shows they
+  respond. Machiavelli's forecast was wrong.
+
 ## Council verdict: stop building, ship the honest agent (2026-08-19)
 
 A three-seat council (Sun Tzu, domain-weight 1.5x; Machiavelli; Aurelius) was
