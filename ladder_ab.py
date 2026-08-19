@@ -10,21 +10,24 @@ So a round submits a control and one challenger back-to-back, both start at
 600, both mature against the same matchmaking, and this reads them truncated to
 the same number of episodes, oldest first.
 
-Pre-registered before round 1, and not to be adjusted afterwards:
+Pre-registered before round 1:
 
-  SHIP    challenger beats control by >= SHIP_POINTS rating points at
-          >= MIN_MATCHED matched episodes, with the win-rate sign agreeing.
-  REJECT  challenger trails by >= SHIP_POINTS on the same reading.
-  NULL    anything between -- keep the control and move on.
+  SHIP    fitted difference >= +SHIP_POINTS points AND >= SIGMA sigma
+  REJECT  fitted difference <= -SHIP_POINTS points AND >= SIGMA sigma
+  NULL    anything else, including a large gap that fails significance
 
-Below MIN_MATCHED this prints the interim and refuses a verdict. That refusal
-is the point: reading early is what produced three bad calls.
+Below MIN_MATCHED this prints the interim and refuses a verdict, because
+reading early is what produced three bad calls. The one exception is READ_DATE:
+accrual decays and the floor turns out to be unreachable, so on the deadline
+the round is read at whatever precision it has and the smallest detectable
+effect is printed beside the verdict. Low power is reported, not hidden.
 
     python ladder_ab.py 55503923 55502125
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import math
 import sys
 
@@ -47,6 +50,22 @@ import kill_check
 MIN_MATCHED = 640
 SHIP_POINTS = 40
 SIGMA = 2.0
+
+# CORRECTED 2026-08-19. The 640 floor above was derived from an accrual rate of
+# 48/day, which was the NEW-SUBMISSION BURST and not the steady rate -- the
+# competition rules say plainly that newer bots play more frequently, and the
+# burst figure was used anyway. Measured properly, accrual decays: 22.7/day
+# over round 1's life and 13.5-18/day in its last two days. 640 episodes an arm
+# lands past 2026-09-17 at best and past the deadline at worst, so the floor is
+# unreachable and there is no round 2.
+#
+# Rather than re-register the threshold a second time -- each change erodes the
+# pre-registration that makes the answer worth anything -- the floor stands and
+# a deadline read is added. On READ_DATE the round is read at whatever
+# precision it has, the minimum detectable effect is printed next to the
+# verdict, and a difference that cannot clear both bars is NULL. That reports
+# low power honestly instead of hiding it behind a threshold we cannot afford.
+READ_DATE = dt.date(2026, 9, 24)
 
 
 def episodes(submission_id):
@@ -129,7 +148,7 @@ def summarise(rows, n):
     }
 
 
-def verdict(challenger, control, matched):
+def verdict(challenger, control, matched, today=None):
     """(tag, sentence).
 
     Decided on the FITTED difference and its error bar, not on the two
@@ -137,10 +156,13 @@ def verdict(challenger, control, matched):
     enough that the same agent read 1021.8 and 913.8, so a difference of two of
     them is not a measurement. A delta must clear SHIP_POINTS *and* SIGMA.
     """
-    if matched < MIN_MATCHED:
+    today = today or dt.date.today()
+    if matched < MIN_MATCHED and today < READ_DATE:
         return "UNREADABLE", (
-            f"{matched}/{MIN_MATCHED} matched episodes. No verdict -- reading a "
-            f"paired A/B early is what produced three bad calls in this file.")
+            f"{matched}/{MIN_MATCHED} matched episodes and "
+            f"{(READ_DATE - today).days} days to the {READ_DATE} read. No "
+            f"verdict -- reading a paired A/B early is what produced three bad "
+            f"calls in this file.")
     if challenger["fitted"] is None or control["fitted"] is None \
             or not challenger["se"] or not control["se"]:
         return "UNREADABLE", "no fitted rating -- an arm has no graded episodes."
@@ -151,6 +173,10 @@ def verdict(challenger, control, matched):
     detail = (f"fitted {diff:+.0f} +/- {se_diff:.0f} ({sigmas:.1f} sigma) on "
               f"{matched} matched episodes")
 
+    mde = SIGMA * se_diff
+    if matched < MIN_MATCHED:
+        detail += (f"; read at the deadline with {matched} episodes, so the "
+                   f"smallest detectable effect is {mde:.0f} points")
     if sigmas < SIGMA:
         return "NULL", (f"{detail}. Inside {SIGMA:.0f} sigma -- indistinguishable "
                         f"from the control. Keep the control.")

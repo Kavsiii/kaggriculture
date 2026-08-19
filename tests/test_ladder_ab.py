@@ -5,6 +5,7 @@ same agent -- byte-identical, rebuilt from cfe8024 -- read 1021.8 and then
 913.8. Differencing two such numbers is not a measurement, and three ordering
 claims in NOTES were made that way. These pin the arithmetic that replaced it.
 """
+import datetime as dt
 import math
 
 import ladder_ab as la
@@ -76,3 +77,22 @@ def test_standard_error_shrinks_as_the_root_of_episode_count():
     few = la.elo_fit([("t", 1.0, 1000.0), ("t", 0.0, 1000.0)] * 25)[1]
     many = la.elo_fit([("t", 1.0, 1000.0), ("t", 0.0, 1000.0)] * 100)[1]
     assert math.isclose(few / many, 2.0, rel_tol=0.05)
+
+
+def test_before_the_read_date_a_short_round_stays_unreadable():
+    before = la.READ_DATE - dt.timedelta(days=1)
+    assert la.verdict(arm(1000, 5), arm(900, 5), 200, today=before)[0] == "UNREADABLE"
+
+
+def test_on_the_read_date_a_short_round_is_decided_anyway():
+    """Accrual decays and 640 is unreachable, so the deadline reads what exists."""
+    tag_, sentence = la.verdict(arm(1000, 5), arm(900, 5), 200, today=la.READ_DATE)
+    assert tag_ == "SHIP"
+    assert "smallest detectable effect" in sentence
+
+
+def test_the_deadline_read_states_its_own_power():
+    """A null at low precision must say how big an effect it could have missed."""
+    tag_, sentence = la.verdict(arm(905, 30), arm(900, 30), 200, today=la.READ_DATE)
+    assert tag_ == "NULL"
+    assert "smallest detectable effect is 85 points" in sentence

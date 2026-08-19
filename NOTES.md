@@ -156,6 +156,40 @@ Specifically retracted:
 the case for stopping never rested on v15's exact number. But the *margin* by
 which it was decided was an artifact.
 
+### Accrual decays: one round, read at the deadline (2026-08-19)
+
+**The 48/day figure the 640-episode floor was sized on was the new-submission
+burst, not the steady rate.** The competition rules say plainly that newer bots
+play more frequently; the burst number was used anyway. Measured over round 1's
+full life:
+
+| arm | overall | last 2 days |
+|---|---|---|
+| v19 `55503923` | 22.7/day | 18.0/day |
+| v15 `55502125` | 22.2/day | 13.5/day |
+
+Two consequences, one worse than expected and one better.
+
+**Worse: there is no round 2.** At these rates a single round occupies the whole
+remaining budget. The candidate queue is closed at one entry; `land_day7` is the
+only delta this project will ever test on the ladder.
+
+**Better: round 1 effectively completes.** Projecting episodes *by 09-24* rather
+than days-to-640, the slower arm reaches ~599 matched episodes, se_diff ~21, and
+a smallest detectable effect of **~42 points** — within a whisker of the 640/20/40
+the protocol was designed for. An earlier reading of this same data concluded
+round 1 would not finish; that was computed the wrong way round and was too
+pessimistic.
+
+So the floor stands at 640 and a **deadline read** is added instead of a second
+threshold change — each re-registration erodes what makes the answer worth
+having. On **2026-09-24** the round is read at whatever precision exists, with
+the smallest detectable effect printed beside the verdict. Low power gets
+reported, not hidden.
+
+Round 1 at 113 matched episodes: fitted difference **−13 ± 48 (0.3σ)**. Second
+consecutive null, slightly negative both times.
+
 ### The protocol, re-registered on a measured variance (2026-08-15)
 
 Rather than guess a new threshold, the episode record was used to fit a rating
