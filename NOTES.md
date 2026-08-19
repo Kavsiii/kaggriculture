@@ -32,6 +32,40 @@
 > this competition; see "The one action left was based on a mechanism that does
 > not exist".
 
+## Round 1 terminated without a verdict; re-roll submitted (2026-08-19)
+
+**Round 1 is over and produced no answer.** Final reading at 114 matched
+episodes: fitted difference **−13 ± 47, 0.3σ**. It never approached the ±40
+threshold and was ended deliberately, not by its own read date. **`land_day7` is
+permanently unresolved** — the only ladder experiment this project ran returned
+nothing, and there is no budget for another.
+
+It was ended by submitting **`55625475`**, a byte-identical re-roll of v15, which
+evicted the control arm `55502125`. The competing pair is now `55625475` + v19
+`55503923`. This was a deliberate trade, made with the cost stated: the
+path-dependence question was judged worth more than finishing a measurement that
+was 0.3σ from zero.
+
+### The live experiment: three draws of identical code
+
+| draw | submission | score | episodes |
+|---|---|---|---|
+| 1 | `55316402` | 1021.8 | 39 |
+| 2 | `55502125` | 892.9 | 115 |
+| 3 | **`55625475`** | pending | — |
+
+Same bundle every time — rebuilt from `cfe8024`, sha256 `07ef73ff…32a0`. Draws 1
+and 2 differ by 129 points. Topic 734000 reports another team seeing ~1,400
+between two identical agents. Draw 3 is the first datapoint this project has
+gathered *deliberately* on that effect rather than stumbling into it.
+
+**What it can and cannot settle.** With n=3 this measures spread, not the
+mechanism. It cannot distinguish "rating is noisy" from "rating is
+path-dependent through an evolving population" — the −5-voted reply in 734000
+argues the latter, and that distinction decides whether re-rolling is a strategy
+or a slot machine. Only the hosts can answer whether the final BT refit removes
+the advantage; the drafted forum question asks exactly that and is still unposted.
+
 ## ⚠️⚠️ The forum says identical agents diverge by 1,400 points (2026-08-19)
 
 **Found nine minutes after the council verdict was delivered, and it contests
