@@ -1,27 +1,59 @@
-# Draft forum post — rule 3.14(a) and replayed action sequences
+# Draft forum post — rating path-dependence and rule 3.14(a)
 
 Status: DRAFT, not posted. Publishing requires explicit approval.
-Target: official Kaggriculture competition discussion forum, by 2026-08-22.
+Target: official Kaggriculture competition discussion forum.
+Revised 2026-08-19 after reading topics 731587, 731953 and 734000.
 
 ---
 
-**Title:** Rules clarification: are replayed action sequences from another team's episode permitted?
+**Title:** Does the final Bradley-Terry tournament remove entry-path advantage? (and a 3.14(a) clarification)
 
 **Body:**
 
-Hi — could the hosts clarify how rule 3.14(a) (own original work) applies to agents that replay a recorded action sequence rather than compute actions at runtime?
+Hi @bovard — two questions, the first of which I think matters for how everyone
+should spend the remaining weeks.
 
-Concretely, the question is about three cases that seem different to us, and we would rather ask than guess:
+**1. Does the final Bradley-Terry tournament actually equalise entry-path luck?**
 
-1. An agent that replays an action sequence transcribed from **another team's** recorded episode, open-loop.
-2. An agent that replays an action sequence transcribed from **our own** recorded episodes.
-3. An agent that computes its actions at runtime from the observation, which is what we currently submit.
+In discussion 734000 a competitor reported submitting two byte-identical agents
+two hours apart and seeing them settle roughly 1,400 points apart. We ran the
+same test at a much smaller scale — identical bundle, submitted twice — and saw
+a 108-point gap. So the effect seems real and reproducible, if variable.
 
-Case 3 is obviously fine. Case 2 we assume is fine, since the source is our own play. Case 1 is the one we cannot resolve from the rules text, and it matters because episode replays are downloadable, so any team's action sequence is available to any other team.
+You've said (discussion 731587) that the single Bradley-Terry tournament over
+the two post-deadline weeks is intended to reduce "hot streaks". The part we
+can't work out is whether it can. Matchmaking pairs agents by current rating, so
+a lucky agent and an unlucky but identical agent spend those two weeks playing
+largely disjoint opponent pools. If those pools overlap only weakly, the
+comparison graph may be too sparsely connected for Bradley-Terry to place the
+two on a common scale, and the entry-path advantage would survive the refit
+rather than being removed by it.
 
-We are asking about what we are permitted to build, not raising a complaint about any specific submission, and we are not asking the hosts to comment on anyone else's agent.
+Concretely: does the final tournament schedule any games specifically to connect
+rating strata, or does it fit on whatever pairings ordinary matchmaking happens
+to produce? If it's the latter, is repeatedly resubmitting an identical agent
+until it draws a favourable early trajectory an intended part of the game? We'd
+rather know than guess, because the two answers imply very different uses of the
+remaining submission budget.
 
-A related question if you are able to answer it: for the final Bradley-Terry evaluation after the submission deadline, is the final rating fitted from the post-deadline episodes alone, or does a submission's pre-deadline rating carry into it? That affects whether submitting a new agent close to the deadline is penalised, and we would rather not guess at that either.
+**2. Rule 3.14(a) and replayed action sequences.**
+
+Could you clarify how "own original work" applies to agents that replay a
+recorded action sequence rather than compute actions at runtime? Three cases
+that seem different to us:
+
+- replaying a sequence transcribed from **another team's** recorded episode;
+- replaying a sequence transcribed from **our own** recorded episodes;
+- computing actions at runtime from the observation.
+
+The third is obviously fine and is what we submit. The second we assume is fine,
+since the source is our own play. The first we can't resolve from the rules
+text, and it matters because episode replays are downloadable, so any team's
+action sequence is available to every other team.
+
+To be clear, we're asking what we are permitted to build. This isn't a complaint
+about any specific submission and we're not asking you to comment on anyone
+else's agent.
 
 Thanks.
 
@@ -29,7 +61,19 @@ Thanks.
 
 ## Notes for the poster (not part of the post)
 
-- The council's expectation is **silence or a stall**, on the reasoning that answering forces the hosts either to enforce (conceding the rules were unclear) or to bless the practice explicitly (creating precedent). Plan accordingly: the answer is not a dependency for anything.
-- Deliberately does not name any team, link any notebook, or ask for enforcement. Asking what we may build is neutral; asking the hosts to act against a competitor is a different act and is not part of this.
-- Aurelius' dealbreaker stands regardless of the reply: we do not ship a transcribed route even if the answer is "permitted".
-- The second paragraph (Bradley-Terry) is a genuine open question from the deliberation — it is what caused the submission-timing lever to be retracted.
+- Question 1 is now the higher-value ask and leads for that reason. It is the
+  single unresolved input to whether the "we are ~2,300 points short on merit"
+  premise is even true, and only the hosts can answer it.
+- The earlier draft also asked whether the final rating is fitted from
+  post-deadline episodes. **Removed — already answered officially** in topic
+  731587: a single Bradley-Terry tournament over those two weeks determines the
+  final leaderboard.
+- The council's forecast of "silence or a stall" is **not supported by the
+  record**: topic 731953 shows three detailed rules questions asked 08-01 and
+  answered substantively on 08-04, with README updates. Expect a real answer in
+  roughly three days.
+- Deliberately names no team, links no notebook, and asks for no enforcement.
+  Discussion 734000 is cited because it is the source of the 1,400-point figure
+  and its author raised it publicly themselves.
+- Aurelius' dealbreaker still stands regardless of the reply to question 2: we
+  do not ship a transcribed route even if the answer is "permitted".
