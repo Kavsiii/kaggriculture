@@ -15,6 +15,97 @@ rather than the win count.
 
 ---
 
+## v20 — 2026-08-23 — shop-draw-aware herd
+
+v19 + `shop_demand_herd=True`, `sheep_floor=5`. Bundle `main.py + policy.py`,
+21.0 KB, sha256 `da10e6e5…b7ba`. Frozen predecessor: `versions/main_v19.py`,
+`versions/policy_v19.py` (archived from `4daa842`).
+
+**The first thing this agent has ever read off the town's demand side.**
+`main.py` had never touched `obs.town["unlocked_shops"]`. WOOL has exactly one
+buyer, `YARN_STORE`; shop unlocks have been drawn WITH replacement since
+1.32.5, so it is absent from 34.4% of games, and without it wool ends the
+season at $1. We were committing 9 sheep blind on days 10–11, by which point
+three of the eight draws are already on the board.
+
+The sheep target now tracks the `YARN_STORE` instances the town has **already**
+unlocked, so the flock is deferred while wool has no confirmed buyer and
+restored the moment one appears. Because `market_orders` buys at most one
+animal per turn while under target, recomputing the target each turn is the
+whole implementation — no explicit decision day.
+
+Route-gated against the 24 real band routes, both seats, **paired per route**
+against a v19 control:
+
+| | screen 201–220 | confirm 261–300 | HOLDOUT 31–50 |
+|---|---|---|---|
+| win% (the channel the ladder pays) | +2.29 ± 1.12 | +2.92 ± 1.01 | **+1.15 ± 1.00** |
+| bank | +$1,685 ± 240 | +$1,757 ± 137 | **+$1,843 ± 305** |
+| routes bank-up | 21/24 | 24/24 | 22/24 |
+
+**Read the two channels honestly — they disagree.** Win% on holdout is 1.1σ,
+*not significant*, and it softened from the two tuning bands, which is what a
+partly seed-fitted effect looks like. Bank is 6σ and agrees to within $160
+across three independent bands. Both are positive in every cell.
+
+**What justifies shipping is the mechanism check, not either number.** On the
+20 holdout seeds:
+
+- gate fires 65% of the time, matching the (7/8)³ = 67% prediction
+- games with an early `YARN_STORE` are **byte-identical 7/7** — zero leakage
+- the herd actually ends smaller in only **6** games; the other gated games get
+  their flock back when a yarn store lands late, which is deferral working
+- all **6** no-yarn-all-season games gain, mean **+$7,513**
+- the single loss (seed 39, −$3,451) ended with **three** yarn stores — exactly
+  where deferring is supposed to cost
+
+Right games, right direction, provably inert everywhere else.
+
+### `sheep_floor` is a hedge, not a cut
+
+The sweep says so loudly. Screen 201–220 vs the v19 control at 63.1%:
+
+| floor | win% | Δ vs v19 | routes+ |
+|---|---|---|---|
+| 0 | 42.1 | **−21.0pp** | 2/24 |
+| 3 | 64.1 | +1.0pp | 21/24 |
+| **5** | **65.4** | **+2.3pp** | 22/24 |
+| 6 | 65.0 | +1.9pp | 22/24 |
+| 7 | 63.6 | +0.5pp | 19/24 |
+| 9 | 63.1 | 0.0pp | 13/24 |
+
+Single-peaked and smooth. **Floor 0 — defer the whole flock until wool
+confirms — is a 21-point collapse.** Sheep bought after a late confirmation
+make almost no wool, and wool is $24.6k of revenue, so abstaining forfeits far
+more than the glut costs. This also retroactively explains why `sheep4` and
+`cow12_sheep2` lost in the 08-19 sweep: **the herd was never oversized, even
+with wool at $1.** The problem was timing, not volume.
+
+5 and 6 are 0.4pp apart — noise — so both were carried into confirm rather than
+crowning the screen peak. 5 won both bands.
+
+### Two things verification killed
+
+**Cows are not the sink.** The approved design spent the freed pens on cows
+(`cow_target = 16 − sheep_target`), milk having three buyer shops to wool's
+one. It was removed before measurement for two independent reasons: it
+overruns the pen budget (gate closes → 13 cows bought irreversibly → late
+`YARN_STORE` restores the sheep target → **22 animals for 16 pens**, seed 31),
+and it **lost $12.7k on seed 32**, the no-yarn-all-season case it existed to
+serve. Milk demand is finite too. Both targets are now capped at v19's, so the
+herd can only shrink and no draw order can overrun the pens;
+`test_shop_demand_herd_never_exceeds_v19_herd` asserts this across an 8-draw
+sequence.
+
+**Our own actions move the shop draw.** Shop unlocks and weed spawns come from
+one shared RNG stream, so changing our action stream changes which shops
+unlock — seed 31 ended with one `YARN_STORE` under one variant and zero under
+another. **Same-seed A/B does not hold the draw fixed**, which undercuts
+self-play as an instrument for anything demand-related and is a further reason
+the route gate is the instrument of record.
+
+---
+
 ## v19 — 2026-08-19 — NOT submitted
 
 v18 + `melon_tiles` 16 → 12 + `wheat_tiles` 23 → 31. The mix retune forced by

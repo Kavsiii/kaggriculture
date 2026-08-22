@@ -213,12 +213,51 @@ def _build_policy():
     # of >10pp for a submission slot, and NOTES already records that the
     # ladder needs ~40 submissions to resolve 5pp. This is a free correction
     # in the right direction, not a reason to spend a slot.
+    #
+    # v20 = v19 + shop_demand_herd at sheep_floor=5. The first thing this
+    # agent has ever read off the town's demand side: WOOL has exactly one
+    # buyer, YARN_STORE, shop unlocks have been drawn WITH replacement since
+    # 1.32.5, and it is absent from 34.4% of games. Rather than commit 9 sheep
+    # blind on day 10, the sheep target tracks the YARN_STORE instances the
+    # town has ALREADY unlocked, so the flock is deferred while wool has no
+    # confirmed buyer and restored the moment one appears.
+    #
+    # Route-gated against 24 real band routes, both seats, paired per route
+    # against a v19 control:
+    #
+    #                    screen 201-220   confirm 261-300   HOLDOUT 31-50
+    #   win% (ladder)     +2.29 +/-1.12    +2.92 +/-1.01    +1.15 +/-1.00
+    #   bank             +$1,685 +/-240   +$1,757 +/-137   +$1,843 +/-305
+    #   routes bank-up        21/24            24/24            22/24
+    #
+    # The win% channel is 1.1 sigma on holdout -- NOT significant, and it
+    # softened from the two tuning bands, which is what a partly seed-fitted
+    # effect looks like. The bank channel is 6 sigma and agrees to within
+    # $160 across three independent bands. Both are positive everywhere.
+    #
+    # What makes this shippable is the mechanism check rather than either
+    # number. On the 20 holdout seeds the gate fires 65% of the time (matches
+    # the (7/8)^3 prediction), games with an early YARN_STORE come out
+    # byte-identical 7/7, and the herd actually ends smaller in only 6 -- the
+    # other gated games get their flock back when a yarn store lands late.
+    # All 6 no-yarn-all-season games gain, mean +$7,513; the single loss
+    # (seed 39, -$3,451) is a game that ended with THREE yarn stores, where
+    # deferring is supposed to cost. Right games, right direction, inert
+    # everywhere else.
+    #
+    # sheep_floor is a hedge, not a cut, and the sweep says so loudly:
+    # floor 0 (defer the whole flock) is -21.0pp on 2/24 routes. Sheep bought
+    # after a late confirmation make almost no wool, and wool is $24.6k of
+    # revenue, so abstaining forfeits far more than the glut costs. The curve
+    # is single-peaked: 0 -> -21.0, 3 -> +1.0, 5 -> +2.3, 6 -> +1.9,
+    # 7 -> +0.5, 9 -> 0.0 (v19 by construction).
     return policy.HeuristicPolicy(
         strawberry_tiles=39, melon_tiles=12, wheat_tiles=31,
         targets={"COW": 7, "SHEEP": 9}, land_quadrants=3,
         hires_per_turn=7, wheat_buffer_mult=1.3, haul_threshold=8,
         urgent_feed_prio=-1, sell_impact_rank=True,
         pasture_cap_before_land=11,
+        shop_demand_herd=True, sheep_floor=5,
     )
 
 

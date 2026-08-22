@@ -2477,3 +2477,88 @@ see the standing rule that conclusions are conditional on capability.
 - kaggle CLI 2.2.4 (`/opt/anaconda3/bin/kaggle`), token at `~/.kaggle/access_token`
 - `kaggle-environments` **1.32.7** in Anaconda base (was 1.32.4 until 2026-08-19) — run local sims with `/opt/anaconda3/bin/python`
 - Entry deadline **2026-09-23**
+
+## v20 — we finally read the demand side (2026-08-23)
+
+`main.py` had never touched `obs.town["unlocked_shops"]`. It does now, and the
+mechanism is the first one this project has shipped that reads a per-game
+observable rather than tuning a constant.
+
+**The setup.** WOOL has exactly one buyer, `YARN_STORE`. Shop unlocks are drawn
+WITH replacement (1.32.5), so it is absent from 34.4% of games, and without it
+wool ends the season at $1. We were committing 9 sheep blind on days 10–11 —
+after three of the eight draws are already visible.
+
+**The mechanism.** The sheep target tracks `YARN_STORE` instances the town has
+*already* unlocked: the flock is deferred while wool has no confirmed buyer and
+restored the moment one appears. `market_orders` buys at most one animal per
+turn while under target, so recomputing the target each turn is the entire
+implementation. Deferral, not a cut — over-buying is irreversible, waiting is
+nearly free, and money not spent is banked.
+
+**Why not a one-shot gate at the purchase.** Only 3 of 8 draws have resolved by
+day 10. Having seen none, a `YARN_STORE` still appears later **48.7%** of the
+time, so a cut would be wrong about half the times it fired.
+
+### The result, and the two channels disagree
+
+Paired per route against a v19 control, 24 band routes, both seats:
+
+| | screen 201–220 | confirm 261–300 | HOLDOUT 31–50 |
+|---|---|---|---|
+| win% | +2.29 ± 1.12 | +2.92 ± 1.01 | **+1.15 ± 1.00 (1.1σ)** |
+| bank | +$1,685 ± 240 | +$1,757 ± 137 | **+$1,843 ± 305 (6σ)** |
+| routes bank-up | 21/24 | 24/24 | 22/24 |
+
+Win% — the channel the ladder pays — is **not significant on holdout**, and it
+softened from the two tuning bands. Bank is highly significant and agrees to
+within $160 across three independent bands. Do not report this as a clean win;
+report it as a real mechanism whose ladder-relevant size is unresolved.
+
+### The mechanism check is what carries it
+
+On the 20 holdout seeds: gate fires 65% (predicted 67%), early-`YARN_STORE`
+games are **byte-identical 7/7**, and the herd ends smaller in only **6** —
+the other gated games get their flock back when a yarn store lands late. All 6
+no-yarn-all-season games gain (mean **+$7,513**); the one loss (seed 39,
+−$3,451) ended with three yarn stores, exactly where deferring should cost.
+
+### ⚠️ The herd was never oversized — the problem was timing
+
+`sheep_floor=0`, which defers the *whole* flock until wool confirms, is
+**−21.0pp on 2/24 routes**. Sheep bought after a late confirmation make almost
+no wool, and wool is $24.6k of revenue, so abstaining forfeits far more than
+the glut costs. The curve is single-peaked: 0 → −21.0, 3 → +1.0, 5 → +2.3,
+6 → +1.9, 7 → +0.5, 9 → 0.0 (v19).
+
+**This retroactively explains the 08-19 sweep.** `sheep4` (−8.1pp),
+`sheep6` (−1.6pp) and `cow12_sheep2` (−6.7pp) all lost, and the entry above
+read that as "the herd is not oversized, even with wool cratering". That was
+right, and now there is a reason: cutting *volume* forfeits wool revenue in the
+66% of games that do get a buyer. Only cutting *timing* is free.
+
+### ⚠️ Our own actions move the shop draw
+
+Shop unlocks and weed spawns come from **one shared RNG stream**, so changing
+our action stream changes which shops unlock. Seed 31 ended with one
+`YARN_STORE` under one variant and zero under another. **A same-seed A/B does
+not hold the draw fixed.** This undercuts self-play for anything demand-related
+and is a further argument for the route gate as the instrument of record. It
+also means the $24,887 tercile spread recorded on 08-19 is not a clean
+exogenous variable — some of it is our own behaviour feeding back.
+
+### What verification killed before it could mislead
+
+The approved design spent the freed pens on cows. Removed pre-measurement: it
+overruns the pen budget (**22 animals for 16 pens** once a late `YARN_STORE`
+restores the sheep target) and **lost $12.7k on seed 32**, the exact case it
+existed to serve — milk demand is finite too. Both targets are now capped at
+v19's so the herd can only shrink.
+
+### The unexploited variable is now the mix, not the herd
+
+Melon appears in **no shop menu** and we still plant 12 tiles of it. Strawberry
+has four buyer shops and wheat five, and both are tile-bound. Conditioning the
+*planting mix* on the shop draw is untouched — but note the mix knobs are at a
+measured wall (`straw42`/`straw48` moved 960 games by exactly $0), so the
+opportunity is in making them conditional, not in re-sweeping them.
