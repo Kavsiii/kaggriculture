@@ -126,3 +126,73 @@ def test_submission_bundle_is_import_complete_in_isolation():
         f"bundle imports local modules that are not shipped: {missing}. "
         f"Add them to the tarball and to BUNDLE_FILES."
     )
+
+
+# ---------------------------------------------------------------------------
+# shop_demand_herd -- herd composition keyed on the town's confirmed demand
+# ---------------------------------------------------------------------------
+policy = _load("policy.py", "policy_under_test")
+
+def _herd_ctx(shops):
+    return {"unlocked_shops": list(shops)}
+
+
+def test_shop_demand_herd_off_returns_targets_unchanged():
+    """Off is v19: the targets dict is handed back untouched, whatever the
+    town has unlocked. This is what keeps the byte-identical streams valid."""
+    pol = policy.HeuristicPolicy(targets={"COW": 7, "SHEEP": 9})
+    for shops in ([], ["YARN_STORE"], ["YARN_STORE"] * 3, ["BAKERY"]):
+        assert pol.herd_targets(_herd_ctx(shops)) == {"COW": 7, "SHEEP": 9}
+
+
+def test_shop_demand_herd_defers_sheep_with_no_wool_buyer():
+    """No YARN_STORE on the board -> sheep sit at the floor. Cows do NOT rise
+    to absorb the freed pens; see herd_targets for why."""
+    pol = policy.HeuristicPolicy(targets={"COW": 7, "SHEEP": 9},
+                                 shop_demand_herd=True,
+                                 sheep_floor=3, sheep_per_yarn=6)
+    got = pol.herd_targets(_herd_ctx(["ICE_CREAM_SHOP", "PIZZA_SHOP", "BRUNCH_SPOT"]))
+    assert got == {"COW": 7, "SHEEP": 3}
+
+
+def test_shop_demand_herd_restores_v19_herd_once_yarn_appears():
+    """One YARN_STORE is enough to want the full flock -- and the target is
+    never allowed above v19's, so this can only defer, never over-buy."""
+    pol = policy.HeuristicPolicy(targets={"COW": 7, "SHEEP": 9},
+                                 shop_demand_herd=True,
+                                 sheep_floor=3, sheep_per_yarn=6)
+    assert pol.herd_targets(_herd_ctx(["YARN_STORE"])) == {"COW": 7, "SHEEP": 9}
+    # Drawn with replacement, so duplicates happen; the cap still holds.
+    assert pol.herd_targets(_herd_ctx(["YARN_STORE"] * 3)) == {"COW": 7, "SHEEP": 9}
+
+
+def test_shop_demand_herd_counts_instances_not_variety():
+    """A duplicated non-wool shop must not move the herd."""
+    pol = policy.HeuristicPolicy(targets={"COW": 7, "SHEEP": 9},
+                                 shop_demand_herd=True)
+    assert pol.herd_targets(_herd_ctx(["BAKERY"] * 8))["SHEEP"] == 3
+
+
+def test_shop_demand_herd_tolerates_missing_ctx_field():
+    """fastsim and the archived tests build the older 21-field ctx. Missing
+    unlocked_shops must read as 'no wool buyer confirmed', not raise."""
+    pol = policy.HeuristicPolicy(targets={"COW": 7, "SHEEP": 9},
+                                 shop_demand_herd=True)
+    assert pol.herd_targets({}) == {"COW": 7, "SHEEP": 3}
+
+
+def test_shop_demand_herd_never_exceeds_v19_herd():
+    """The invariant that makes deferral safe: neither target may ever exceed
+    v19's, for any shop draw, so the 16 pens can never be overrun no matter
+    what order the draws land in."""
+    base = {"COW": 7, "SHEEP": 9}
+    pol = policy.HeuristicPolicy(targets=dict(base), shop_demand_herd=True,
+                                 sheep_floor=3, sheep_per_yarn=6)
+    shops = []
+    for draw in ["BAKERY", "YARN_STORE", "YARN_STORE", "PET_CAFE",
+                 "YARN_STORE", "BAKERY", "SMOOTHIE_SHOP", "YARN_STORE"]:
+        shops.append(draw)
+        got = pol.herd_targets(_herd_ctx(shops))
+        assert got["COW"] <= base["COW"], got
+        assert got["SHEEP"] <= base["SHEEP"], got
+        assert got["COW"] + got["SHEEP"] <= sum(base.values()), got

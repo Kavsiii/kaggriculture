@@ -1,7 +1,7 @@
 # Shop-draw-aware herd composition — design
 
 Date: 2026-08-22
-Status: approved, not yet implemented
+Status: implemented; cow-sink half rejected in verification (see CORRECTION)
 Baseline: v19 (`main.py` at `4daa842`) = v15 + `sell_impact_rank` +
 `pasture_cap_before_land=11` + `melon_tiles=12` + `wheat_tiles=31`
 
@@ -41,7 +41,7 @@ Over-buying an animal is irreversible; deferring a purchase is nearly free.
 making the target a function of shops confirmed *at that moment* produces
 deferral for free:
 
-- no yarn buyer yet → sheep target sits low, budget flows to cows
+- no yarn buyer yet → sheep target sits low, the money stays banked
 - a `YARN_STORE` lands on day 12 or 15 → target rises, sheep get bought then
 
 A sheep bought on day 15 rather than day 10 loses roughly five days of wool
@@ -77,21 +77,44 @@ the static `self.targets` dict:
 ```
 yarn         = number of YARN_STORE instances currently unlocked
 sheep_target = min(9, sheep_floor + sheep_per_yarn * yarn)
-cow_target   = 16 - sheep_target
+cow_target   = 7                      # v19's, never raised
 ```
 
 Two new numbers, `sheep_floor` and `sheep_per_yarn`, starting at **3** and
-**6**: zero yarn instances gives 3 sheep / 13 cows, and one or more gives v19's
-9 sheep / 7 cows unchanged.
+**6**: zero yarn instances gives 3 sheep, and one or more restores v19's 9.
 
-### Why the sum is pinned at 16
+### CORRECTION 2026-08-23 — cows are not the sink
 
-v19 runs `COW 7 + SHEEP 9 = 16`, exactly the 16 pens it builds. Holding the sum
-constant means no pen, tile, land, or `pasture_cap_before_land` behaviour
-changes, so the ablation measures herd *composition* alone. Cows are the
-correct sink: milk has three buyer shops (`PIZZA_SHOP`, `ICE_CREAM_SHOP`,
-`SMOOTHIE_SHOP`) against wool's one, and milk's price *rose* under 1.32.7
-($267 → $323) while wool fell to $1.
+The design first specified `cow_target = 16 - sheep_target`, holding the herd
+at v19's 16 so the freed pens went to cows. **Verification found that unsound
+and it has been removed.** Two independent failures, both on the probe:
+
+1. **It overruns the pen budget.** The pinned-sum invariant only holds if
+   composition never changes after buying starts. It does: the gate closes,
+   13 cows are bought irreversibly, a `YARN_STORE` lands on day 12, the sheep
+   target snaps back to 9, and 9 sheep are bought on top — **22 animals for
+   16 pens** (observed on seed 31).
+2. **It loses money in the case it exists to serve.** Seed 32 unlocks no
+   `YARN_STORE` all season, the ideal case for the swap, and the cow-sink
+   variant banked **$67,677 against v19's $80,399** — a $12.7k loss. Milk
+   demand is finite too; 13 cows glut it.
+
+Both targets are now capped at v19's, so the herd can only shrink and the pen
+budget cannot be overrun for any draw order. Money not spent on a sheep is
+simply banked, and bank is score — a sheep deferred into a game that never
+unlocks `YARN_STORE` would have returned $1-a-unit wool against its $500.
+
+`test_shop_demand_herd_never_exceeds_v19_herd` walks an 8-draw sequence and
+asserts the invariant at every step.
+
+### Shop draws are not fixed per seed
+
+Also found during verification: the shop draw and the weed spawns come from
+**one shared RNG stream**, so changing our own action stream changes which
+shops unlock. Seed 31 ended with one `YARN_STORE` under the cow-sink variant
+and zero under the sheep-only one. Same-seed A/B does not hold the draw fixed,
+which is a further reason the route-gated ablation, not self-play, is the
+instrument of record.
 
 ## Measurement
 

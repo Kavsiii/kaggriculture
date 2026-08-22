@@ -124,6 +124,20 @@ DELTAS = {
     "straw0": {"strawberry_tiles": 0},
     "melon14": {"melon_tiles": 14},
     "melon12_wheat31": {"melon_tiles": 12, "wheat_tiles": 31},
+    # --- shop-draw-aware herd (added 2026-08-22) ---
+    # BASE above is v18, so both arms carry the v19 mix explicitly and the
+    # difference between them is the mechanism alone. "v19" is the control and
+    # is byte-identical to the shipped main.py; do not read v19_shopherd
+    # against any other baseline in this table.
+    "v19": {"melon_tiles": 12, "wheat_tiles": 31},
+    "v19_shopherd": {"melon_tiles": 12, "wheat_tiles": 31,
+                     "shop_demand_herd": True},
+    # sheep_floor sweep. 0 defers the whole flock until wool has a confirmed
+    # buyer; 5 barely moves. Screen seeds only -- the holdout reads one value.
+    "v19_shopherd0": {"melon_tiles": 12, "wheat_tiles": 31,
+                      "shop_demand_herd": True, "sheep_floor": 0},
+    "v19_shopherd5": {"melon_tiles": 12, "wheat_tiles": 31,
+                      "shop_demand_herd": True, "sheep_floor": 5},
     # Rank 1's whole build. A reference point, not a ship candidate.
     "seb_bundle": {"strawberry_tiles": 42, "melon_tiles": 25, "wheat_tiles": 8,
                    "targets": {"COW": 13, "SHEEP": 7},

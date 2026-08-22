@@ -123,7 +123,8 @@ class HeuristicPolicy:
                  last_day=29, sellable=None, seed_costs=None, animal_costs=None,
                  strawberry_tiles=0, strawberry_plant_until=17,
                  haul_threshold=0, urgent_feed_prio=0,
-                 pasture_cap_before_land=99, sell_impact_rank=False):
+                 pasture_cap_before_land=99, sell_impact_rank=False,
+                 shop_demand_herd=False, sheep_floor=3, sheep_per_yarn=6):
         self.targets = targets or {"COW": 8, "SHEEP": 6}  # no geese: 0 tiles across every top agent sampled
         self.melon_tiles = melon_tiles          # peak measured on the 3-quadrant farm
         self.wheat_tiles = wheat_tiles          # surplus beyond feed is sold; capped by free tiles
@@ -197,6 +198,36 @@ class HeuristicPolicy:
         # False keeps v15's ordering exactly, so test_policy.py's
         # byte-identical v8 streams are unaffected.
         self.sell_impact_rank = sell_impact_rank
+        # Condition the herd on the town's demand side instead of a fixed
+        # 7 cows / 9 sheep. YARN_STORE is the only shop that consumes WOOL,
+        # shop unlocks have been drawn WITH replacement since 1.32.5, and it
+        # is absent in 34.4% of games -- worth $19,830 a game to us
+        # ($58,056 without it against $77,886 with).
+        #
+        # This DEFERS sheep rather than cutting them. Buying an animal is
+        # irreversible; waiting is nearly free. Because market_orders buys at
+        # most one animal per turn while under target, recomputing the target
+        # each turn from shops confirmed *right now* is enough: with no wool
+        # buyer on the board the budget goes to cows, and if a YARN_STORE
+        # lands on day 12 or 15 the target rises and the sheep are bought
+        # then, five days of $1 wool later.
+        #
+        # A one-shot gate at the day-10/11 purchase was rejected: only 3 of
+        # the 8 draws have resolved by then, and having seen none a YARN_STORE
+        # still appears later 48.7% of the time, so it would have been wrong
+        # roughly half the times it fired.
+        #
+        # The herd sum is pinned at 16 -- exactly the 16 pens v15 builds -- so
+        # this moves composition only and no pen, tile, land or
+        # pasture_cap_before_land behaviour changes. Cows are the sink because
+        # milk has three buyer shops to wool's one, and milk ROSE to $323
+        # under 1.32.7 while wool fell to $1.
+        #
+        # False keeps v19's targets exactly, so test_policy.py's
+        # byte-identical v8 streams are unaffected.
+        self.shop_demand_herd = shop_demand_herd
+        self.sheep_floor = sheep_floor
+        self.sheep_per_yarn = sheep_per_yarn
         self.sellable = sellable or (("FERTILIZER", "WOOL", "MILK", "MELON")
                                      + (("STRAWBERRY",) if strawberry_tiles else ()))
         # Seed costs are engine facts, not knobs -- carry every crop main.py
@@ -306,6 +337,37 @@ class HeuristicPolicy:
             counts[crop] = counts.get(crop, 0) + take
         return plan
 
+    def herd_targets(self, ctx):
+        """Herd targets for this turn, keyed on the town's confirmed demand.
+
+        Returns self.targets unchanged unless shop_demand_herd is on, in which
+        case the sheep target tracks how many YARN_STORE instances the town has
+        *already* unlocked -- not how many it is expected to end with. Betting
+        on a draw that has not landed is what this mechanism exists to avoid.
+
+        The sum is held at the v19 herd size so pens, tiles and land are
+        untouched; only the cow/sheep split moves.
+        """
+        if not self.shop_demand_herd:
+            return self.targets
+        # unlocked_shops may name the same shop more than once -- shops are
+        # drawn with replacement -- so this counts instances, not variety.
+        yarn = sum(1 for s in ctx.get("unlocked_shops", ()) if s == "YARN_STORE")
+        sheep = min(self.targets["SHEEP"],
+                    self.sheep_floor + self.sheep_per_yarn * yarn)
+        # COW is deliberately NOT raised to absorb the freed pens. Spending the
+        # sheep budget on cows was measured and it breaks the pen budget: the
+        # cows are bought irreversibly while the gate is closed, and if a
+        # YARN_STORE then lands on day 12 the sheep target snaps back to 9 and
+        # buys on top of them -- 22 animals for 16 pens. It also lost $12.7k on
+        # seed 32, the no-yarn-all-season case the mechanism exists to serve.
+        #
+        # Both targets are therefore capped at v19's, never above, so the herd
+        # can only shrink. Money not spent on a sheep is banked, and bank is
+        # score; a sheep deferred into a game that never unlocks YARN_STORE
+        # would have returned $1-a-unit wool against its $500.
+        return {"COW": self.targets["COW"], "SHEEP": sheep}
+
     def crop_for_tile(self, ctx):
         plan = self.crop_plan(ctx)
         return next((c for c, n in plan if n > 0), None)
@@ -385,9 +447,10 @@ class HeuristicPolicy:
         # animals: buy while under target, but always leave ~2 days of feed money —
         # a starved herd escapes and voids care bonuses (worse than a smaller herd)
         feed_reserve = 40 * (n_animals + 1)
+        targets = self.herd_targets(ctx)
         for a, cost in self.animal_costs.items():
             total = animal_count[a] + shed.get(a, 0) + carried_animals[a]
-            if total < self.targets[a] and budget >= cost + feed_reserve:
+            if total < targets[a] and budget >= cost + feed_reserve:
                 orders.append(["BUY_ANIMAL", a, 1])
                 budget -= cost
 

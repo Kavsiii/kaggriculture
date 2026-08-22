@@ -443,6 +443,14 @@ def agent_with_policy(obs, pol):
         "unfed_count": len(unfed), "carried_wheat": carried_wheat,
         "animal_count": animal_count,
         "carried_animals": {a: sum(inv.get(a, 0) for inv in invs) for a in ANIMALS},
+        # Shop instances the town has unlocked so far. Shared across both
+        # seats (the engine assigns the same town dict to every player's
+        # observation), drawn WITH replacement since 1.32.5, so this list may
+        # name the same shop more than once and its length is the number of
+        # draws resolved, not the variety. Read only when
+        # shop_demand_herd is on; HeuristicPolicy .get()s it so a caller
+        # building the older 21-field ctx still works.
+        "unlocked_shops": list((obs.get("town") or {}).get("unlocked_shops") or []),
         # Feature-extraction fields (features.py, Phase 2) — HeuristicPolicy
         # ignores all of these; only a learned policy reads them.
         "empties": len(empties), "weeds": len(weeds), "unfed": len(unfed),
