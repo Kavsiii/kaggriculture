@@ -25,11 +25,22 @@ COMPETITION = "kaggriculture"
 # v15 re-roll below -- which evicted the control arm. land_day7 is permanently
 # unresolved. The live question is now path-dependence: three byte-identical
 # draws of v15 (1021.8 @ 39 eps, 892.9 @ 115 eps, and 55625475 pending).
+#
+# 2026-08-23: v20 submitted as 55698050, evicting the v19 arm 55503923 and its
+# 162 episodes. v20 = v19 + shop_demand_herd, the first mechanism we ship that
+# reads a per-game observable (obs.town["unlocked_shops"]) rather than tuning a
+# constant. Holdout 31-50 vs a v19 control: win% +1.15 +/- 1.00 (1.1 sigma, NOT
+# significant), bank +$1,843 +/- 305 (6 sigma), 22/24 routes bank-up.
+#
+# Do NOT expect the ladder to confirm it. NOTES records ~40 submissions to
+# resolve 5pp, the smallest detectable effect here is ~119 points, and
+# byte-identical re-rolls diverge by 108-1,400. The next upload evicts
+# 55625475 and with it the n=3 path-dependence draw, so the buffer is gone.
 REROLL = 55625475       # v15 re-roll #3, identical code
-CHALLENGER = 55503923   # v19 = v15 + land_day=7
+CHALLENGER = 55698050   # v20 = v19 + shop_demand_herd(sheep_floor=5)
 
 GATES = [
-    (dt.date(2026, 8, 22), "file the 3.14(a) rules question (council next step)"),
+    (dt.date(2026, 8, 22), "file the 3.14(a) rules question -- STILL UNPOSTED"),
     (dt.date(2026, 9, 1), "run kill_check.py -- PREMISE-BROKEN check"),
     (dt.date(2026, 8, 26), "read the v15 re-roll draw -- path-dependence, n=3"),
     (dt.date(2026, 9, 30), "FINAL SUBMISSION DEADLINE -- latest 2 compete"),
@@ -56,23 +67,23 @@ def main(argv=None):
         print(f"  (next-newest {rows[2]['ref']} is evicted and does NOT compete)")
 
     arms = {name: ladder_ab.episodes(sid)
-            for name, sid in (("v15 re-roll", REROLL), ("v19", CHALLENGER))}
-    matched = min(len(arms["v15 re-roll"]), len(arms["v19"]))
+            for name, sid in (("v15 re-roll", REROLL), ("v20", CHALLENGER))}
+    matched = min(len(arms["v15 re-roll"]), len(arms["v20"]))
     if matched == 0:
         print("\nCOMPETING PAIR: newest submission has no completed episodes yet.")
-        for name in ("v15 re-roll", "v19"):
+        for name in ("v15 re-roll", "v20"):
             print(f"  {name:<12}{len(arms[name]):>5} eps")
     else:
         print(f"\nCOMPETING PAIR at {matched} matched episodes:")
     fits = {}
-    for name in (("v15 re-roll", "v19") if matched else ()):
+    for name in (("v15 re-roll", "v20") if matched else ()):
         fitted, se = ladder_ab.elo_fit(arms[name][:matched])
         fits[name] = (fitted, se)
         print(f"  {name:<11}{len(arms[name]):>5} eps   fitted "
               f"{fitted:>6.0f} +/- {se:.0f}" if fitted else f"  {name}: no fit")
     if fits and all(fits[n][0] is not None and fits[n][1] for n in fits):
-        diff = fits["v15 re-roll"][0] - fits["v19"][0]
-        se_diff = math.sqrt(fits["v15 re-roll"][1] ** 2 + fits["v19"][1] ** 2)
+        diff = fits["v15 re-roll"][0] - fits["v20"][0]
+        se_diff = math.sqrt(fits["v15 re-roll"][1] ** 2 + fits["v20"][1] ** 2)
         print(f"  difference {diff:+.0f} +/- {se_diff:.0f} "
               f"({abs(diff) / se_diff:.1f} sigma); smallest detectable effect "
               f"{2 * se_diff:.0f} points")
