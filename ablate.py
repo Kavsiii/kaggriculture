@@ -138,6 +138,10 @@ DELTAS = {
                       "shop_demand_herd": True, "sheep_floor": 0},
     "v19_shopherd5": {"melon_tiles": 12, "wheat_tiles": 31,
                       "shop_demand_herd": True, "sheep_floor": 5},
+    "v19_shopherd6": {"melon_tiles": 12, "wheat_tiles": 31,
+                      "shop_demand_herd": True, "sheep_floor": 6},
+    "v19_shopherd7": {"melon_tiles": 12, "wheat_tiles": 31,
+                      "shop_demand_herd": True, "sheep_floor": 7},
     # Rank 1's whole build. A reference point, not a ship candidate.
     "seb_bundle": {"strawberry_tiles": 42, "melon_tiles": 25, "wheat_tiles": 8,
                    "targets": {"COW": 13, "SHEEP": 7},
