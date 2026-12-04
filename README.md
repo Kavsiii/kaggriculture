@@ -5,9 +5,6 @@ competition. Two bots run two farms side by side for one 30-day season (720 turn
 They plant crops, keep animals, and sell everything into one shared market, so
 prices drop when either bot sells a lot. The bot with the most money at the end wins.
 
-I worked on it from 6 to 23 August 2026. This repo holds the bot, the tools I
-built to test it, and notes on what worked and what did not.
-
 ## What the bot does
 
 Each turn the bot looks at the game state and gives every worker a job.
